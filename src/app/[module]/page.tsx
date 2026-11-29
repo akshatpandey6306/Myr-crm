@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { use, useEffect, useMemo, useState } from 'react';
 import WorkspaceSwitcher from '../components/WorkspaceSwitcher';
@@ -9,29 +10,31 @@ import NotificationPopover from '../components/NotificationPopover';
 import CreateRecordDialog from '../components/CreateRecordDialog';
 import GlobalSearch from '../components/GlobalSearch';
 import HelpPopover from '../components/HelpPopover';
-import RadialBarChart from '../components/RadialBarChart';
-import NightingaleChart from '../components/NightingaleChart';
-import RadarStageChart from '../components/RadarStageChart';
 import type { DistributionDatum } from '../components/chart-types';
-import PieBarChart from '../components/PieBarChart';
 import { crmApiFetch } from '../../lib/api-client';
 import MobileNavigation from '../components/MobileNavigation';
 import { SubscriptionExpiryBanner } from '../components/WorkspaceAccessGate';
-import LeadsManager from '../features/leads/LeadsManager';
-import ContactsManager from '../features/contacts/ContactsManager';
-import CompaniesManager from '../features/companies/CompaniesManager';
-import VendorsManager from '../features/vendors/VendorsManager';
-import DealsManager from '../features/deals/DealsManager';
-import AutomationsManager from '../features/automation/AutomationsManager';
-import EmailsManager from '../features/email/EmailsManager';
-import ReportsManager from '../features/reports/ReportsManager';
-import AuditLogsManager from '../features/audit-logs/AuditLogsManager';
-import SettingsManager from '../features/settings/SettingsManager';
-import MembersManager from '../features/team/MembersManager';
-import BillingManager from '../features/billing-invoicing/BillingManager';
 import { useWorkspaceModuleAccess } from '../components/WorkspaceModuleAccess';
 import { readWorkspacePreference, workspacePreferenceKey, writeWorkspacePreference } from '../../lib/workspace-preferences';
 import { WorkspaceAutoRefreshControl } from '../components/WorkspaceAutoRefresh';
+
+const RadialBarChart = dynamic(() => import('../components/RadialBarChart'));
+const NightingaleChart = dynamic(() => import('../components/NightingaleChart'));
+const RadarStageChart = dynamic(() => import('../components/RadarStageChart'));
+const PieBarChart = dynamic(() => import('../components/PieBarChart'));
+const ModuleManagerLoading = () => <div className="module-manager-loading" role="status">Loading workspace module…</div>;
+const LeadsManager = dynamic(() => import('../features/leads/LeadsManager'), { loading: ModuleManagerLoading });
+const ContactsManager = dynamic(() => import('../features/contacts/ContactsManager'), { loading: ModuleManagerLoading });
+const CompaniesManager = dynamic(() => import('../features/companies/CompaniesManager'), { loading: ModuleManagerLoading });
+const VendorsManager = dynamic(() => import('../features/vendors/VendorsManager'), { loading: ModuleManagerLoading });
+const DealsManager = dynamic(() => import('../features/deals/DealsManager'), { loading: ModuleManagerLoading });
+const AutomationsManager = dynamic(() => import('../features/automation/AutomationsManager'), { loading: ModuleManagerLoading });
+const EmailsManager = dynamic(() => import('../features/email/EmailsManager'), { loading: ModuleManagerLoading });
+const ReportsManager = dynamic(() => import('../features/reports/ReportsManager'), { loading: ModuleManagerLoading });
+const AuditLogsManager = dynamic(() => import('../features/audit-logs/AuditLogsManager'), { loading: ModuleManagerLoading });
+const SettingsManager = dynamic(() => import('../features/settings/SettingsManager'), { loading: ModuleManagerLoading });
+const MembersManager = dynamic(() => import('../features/team/MembersManager'), { loading: ModuleManagerLoading });
+const BillingManager = dynamic(() => import('../features/billing-invoicing/BillingManager'), { loading: ModuleManagerLoading });
 
 const navigation = [
   ['Overview', '/'], ['Leads', '/leads'], ['Contacts', '/contacts'],

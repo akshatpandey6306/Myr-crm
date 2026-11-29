@@ -9067,6 +9067,7 @@ span[class*="type-pill"] { font-size: var(--type-meta) !important; }
 .billing-inline-payment p { margin: 0; color: var(--crm-muted, #777991); font-size: 11px; }
 .billing-inline-payment-form { display: grid; gap: 14px; }
 .billing-inline-payment-form > footer { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #eeebf5; padding-top: 12px; }
+.module-manager-loading { display: grid; min-height: 160px; place-items: center; border: 1px solid var(--crm-border, #e5e3ed); border-radius: 14px; background: color-mix(in srgb, var(--crm-surface, #fff) 88%, transparent); color: var(--crm-muted, #777991); font-size: 13px; }
 @media (max-width: 600px) {
   .billing-inline-payment-form .billing-form-grid { grid-template-columns: 1fr; }
   .billing-inline-payment-form > footer { flex-direction: column-reverse; }
