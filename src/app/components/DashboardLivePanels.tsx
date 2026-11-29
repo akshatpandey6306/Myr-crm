@@ -7,6 +7,8 @@ import PipelineDistributionChart from './PipelineDistributionChart';
 import PieBarChart from './PieBarChart';
 import { crmApiFetch } from '../../lib/api-client';
 import { useWorkspaceModuleAccess } from './WorkspaceModuleAccess';
+import { useWorkspaceAutoRefresh } from './WorkspaceAutoRefresh';
+import { formatConvertedWorkspaceCurrency, useWorkspaceCurrency, useWorkspaceExchangeRate } from '../../lib/use-workspace-currency';
 
 type Summary = {
   metrics: {
@@ -56,12 +58,6 @@ function errorMessage(payload: unknown) {
   return typeof message === 'string' ? message : 'Could not load dashboard data.';
 }
 
-function currency(value: string | number) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: 'USD', maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
-}
-
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '—';
 }
@@ -81,6 +77,9 @@ async function getData<T>(path: string, signal: AbortSignal): Promise<T> {
 }
 
 export default function DashboardLivePanels() {
+  const workspaceCurrency = useWorkspaceCurrency();
+  const exchangeRate = useWorkspaceExchangeRate(workspaceCurrency);
+  const currency = (value: string | number) => formatConvertedWorkspaceCurrency(value, workspaceCurrency, exchangeRate);
   const enabledModules = useWorkspaceModuleAccess();
   const modulesReady = enabledModules !== null;
   const leadsEnabled = enabledModules?.includes('leads') ?? false;
@@ -90,6 +89,7 @@ export default function DashboardLivePanels() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,10 +167,10 @@ export default function DashboardLivePanels() {
 
     {(showDealPanels || showActivityPanel) && <section className={`dashboard-grid${showDealPanels && showActivityPanel ? '' : ' dashboard-grid-single-panel'}`}>
       {showDealPanels && <article className="panel pipeline-panel">
-        <div className="panel-heading"><div><h2>Deal value by status</h2><p>Live value across your open and closed deals</p></div><a className="select-button" href="/deals">All deals <span>↗</span></a></div>
+        <div className="panel-heading"><div><h2>Deal value by status</h2><p>Live value across your open and closed deals</p></div><Link className="select-button" href="/deals">All deals <span>↗</span></Link></div>
         <div className="pipeline-total"><strong>{loading ? '…' : currency(totalValue)}</strong><span className="muted-copy">total deal value</span></div>
-        <PipelineDistributionChart items={dealOutcomes.map((item) => ({ label: item.status.replace(/\b\w/g, (letter) => letter.toUpperCase()), value: Number(item.value), color: outcomeColors[item.status] ?? '#8254C7' }))} />
-        <div className="pipeline-footer"><span>{largestOutcome ? <>Largest category <b>{largestOutcome.status}</b> · {totalValue ? `${((Number(largestOutcome.value) / totalValue) * 100).toFixed(1)}%` : '0%'} of total</> : 'No deal data yet'}</span><a href="/deals">View deals <span aria-hidden="true">↗</span></a></div>
+        <PipelineDistributionChart formatValue={currency} items={dealOutcomes.map((item) => ({ label: item.status.replace(/\b\w/g, (letter) => letter.toUpperCase()), value: Number(item.value), color: outcomeColors[item.status] ?? '#8254C7' }))} />
+        <div className="pipeline-footer"><span>{largestOutcome ? <>Largest category <b>{largestOutcome.status}</b> · {totalValue ? `${((Number(largestOutcome.value) / totalValue) * 100).toFixed(1)}%` : '0%'} of total</> : 'No deal data yet'}</span><Link href="/deals">View deals <span aria-hidden="true">↗</span></Link></div>
       </article>}
 
       {showActivityPanel && <article className="panel activity-panel">
@@ -183,14 +183,14 @@ export default function DashboardLivePanels() {
           {!loading && !error && !data?.recentActivities.length && <p className="muted-copy">No activities recorded yet.</p>}
           {loading && <p className="muted-copy">Loading activities…</p>}
         </div>
-        <a className="panel-link" href="/activities">View all activities <span aria-hidden="true">↗</span></a>
+        <Link className="panel-link" href="/activities">View all activities <span aria-hidden="true">↗</span></Link>
       </article>}
     </section>}
 
     {leadsEnabled && <PieBarChart title="Lead status distribution" unit="leads" items={(data?.summary.leadsByStatus ?? []).map((item) => ({ label: item.status.replace(/\b\w/g, (letter) => letter.toUpperCase()), value: item.count, color: ({ new: '#477dd0', contacted: '#dd9b37', qualified: '#27976f', disqualified: '#cf5b64' } as Record<string, string>)[item.status] ?? '#8164ce' }))} />}
 
     {showDealPanels && <section className="panel deals-panel" id="deals">
-      <div className="panel-heading deals-heading"><div><h2>Deals in progress</h2><p>{loading ? 'Loading open deals…' : `${metrics?.openDeals ?? 0} open deals in this workspace`}</p></div><a className="text-link" href="/deals">View all deals <span aria-hidden="true">↗</span></a></div>
+      <div className="panel-heading deals-heading"><div><h2>Deals in progress</h2><p>{loading ? 'Loading open deals…' : `${metrics?.openDeals ?? 0} open deals in this workspace`}</p></div><Link className="text-link" href="/deals">View all deals <span aria-hidden="true">↗</span></Link></div>
       <div className="table-scroll"><table><thead><tr><th>COMPANY</th><th>DEAL NAME</th><th>OWNER</th><th>STAGE</th><th>AMOUNT</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{data?.deals.map((deal) => <tr key={deal.id}>
           <td><span className="company-avatar company-blue">{initials(deal.company?.name ?? deal.name)}</span><strong>{deal.company?.name ?? 'No company'}</strong></td>
@@ -204,7 +204,7 @@ export default function DashboardLivePanels() {
     </section>}
 
     {activitiesEnabled && <section className="panel tasks-panel" id="activities">
-      <div className="panel-heading deals-heading"><div><h2>Upcoming activities</h2><p>{loading ? 'Loading open activities…' : `${metrics?.openActivities ?? 0} open or in-progress activities`}</p></div><a className="text-link" href="/activities">View activities <span aria-hidden="true">↗</span></a></div>
+      <div className="panel-heading deals-heading"><div><h2>Upcoming activities</h2><p>{loading ? 'Loading open activities…' : `${metrics?.openActivities ?? 0} open or in-progress activities`}</p></div><Link className="text-link" href="/activities">View activities <span aria-hidden="true">↗</span></Link></div>
       <div className="task-list" aria-busy={loading}>{data?.upcomingActivities.map((activity) => <div className="task-item" key={activity.id}>
         <span className="task-check" aria-hidden="true" /><div className="task-copy"><strong>{activity.title}</strong><span>{dateLabel(activity.dueAt)}{activity.assignedToName ? ` · ${activity.assignedToName}` : ''}</span></div><span className={`task-tag task-${activity.type.toLowerCase()}`}>{activity.type.replace(/\b\w/g, (letter) => letter.toUpperCase())}</span><ActionMenu label={`More options for ${activity.title}`} destination="/activities" copyText={activity.title} buttonClass="row-more" />
       </div>)}{!loading && !error && !data?.upcomingActivities.length && <p className="muted-copy">No open activities yet.</p>}</div>

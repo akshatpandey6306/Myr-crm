@@ -339,7 +339,7 @@ export class AuthController {
       ?? (process.env.NODE_ENV !== "production" ? "admin@myrcrm.local" : "");
     return {
       user: { id: user.id, email: user.email, name: user.name },
-      organization: activeMembership ? { id: activeMembership.organization.id, name: activeMembership.organization.name } : undefined,
+      organization: activeMembership ? { id: activeMembership.organization.id, name: activeMembership.organization.name, role: String(activeMembership.role ?? "OWNER").toLowerCase() } : undefined,
       isPlatformAdmin: user.email.toLowerCase() === configuredPlatformEmail,
       expiresAt: session.expiresAt.toISOString(),
     };

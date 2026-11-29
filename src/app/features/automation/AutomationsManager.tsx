@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { crmApiFetch } from "../../../lib/api-client";
+import { useWorkspaceAutoRefresh } from "../../components/WorkspaceAutoRefresh";
 
 type Trigger = "lead_created" | "lead_status_changed";
 type LeadStatus = "new" | "contacted" | "qualified" | "disqualified";
@@ -51,6 +52,7 @@ export default function AutomationsManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [canManage, setCanManage] = useState(false);
   const [expandedRuleId, setExpandedRuleId] = useState("");
   const [runsByRule, setRunsByRule] = useState<Record<string, AutomationRun[]>>({});

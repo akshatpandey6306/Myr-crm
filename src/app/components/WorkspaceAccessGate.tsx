@@ -43,6 +43,26 @@ type WorkspaceAccess = {
 
 const SubscriptionContext = createContext<WorkspaceAccess | null>(null);
 const DAY_MS = 24 * 60 * 60 * 1000;
+const ACCESS_CACHE_TTL_MS = 60_000;
+
+function accessCacheKey() {
+  try {
+    const saved = sessionStorage.getItem('myr.organization');
+    const organization = saved ? JSON.parse(saved) as { id?: unknown } : null;
+    return `myr.workspace-access:${typeof organization?.id === 'string' ? organization.id : 'default'}`;
+  } catch { return 'myr.workspace-access:default'; }
+}
+
+function readCachedAccess(): WorkspaceAccess | null {
+  try {
+    const value = sessionStorage.getItem(accessCacheKey());
+    const cached = value ? JSON.parse(value) as { savedAt?: unknown; access?: WorkspaceAccess } : null;
+    if (!cached || typeof cached.savedAt !== 'number' || Date.now() - cached.savedAt > ACCESS_CACHE_TTL_MS || !cached.access?.subscription) return null;
+    const endTime = cached.access.subscription.endsAt ? new Date(cached.access.subscription.endsAt).getTime() : 0;
+    if (cached.access.subscription.status === 'active' && (!Number.isFinite(endTime) || endTime <= Date.now())) return null;
+    return cached.access;
+  } catch { return null; }
+}
 
 export function subscriptionDaysRemaining(endsAt: string, now = Date.now()) {
   const endTime = new Date(endsAt).getTime();
@@ -57,8 +77,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [access, setAccess] = useState<WorkspaceAccess | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [accessCheckResult, setAccessCheckResult] = useState<'idle' | 'checking' | 'still-paused'>('idle');
   const isUngatedRoute = [
@@ -71,14 +89,16 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
   ].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
   useEffect(() => {
-    function refreshWorkspaceAccess() {
-      setLoading(true);
-      setError('');
-      setAccess(null);
+    function refreshWorkspaceAccess(event: Event) {
+      if (event.type === 'myr:organization-changed') setAccess(null);
       setRefreshKey((value) => value + 1);
     }
     window.addEventListener('myr:organization-changed', refreshWorkspaceAccess);
-    return () => window.removeEventListener('myr:organization-changed', refreshWorkspaceAccess);
+    window.addEventListener('myr:workspace-refresh', refreshWorkspaceAccess);
+    return () => {
+      window.removeEventListener('myr:organization-changed', refreshWorkspaceAccess);
+      window.removeEventListener('myr:workspace-refresh', refreshWorkspaceAccess);
+    };
   }, []);
 
   async function signOut() {
@@ -95,35 +115,19 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
 
   function checkAccessNow() {
     setAccessCheckResult('checking');
-    setLoading(true);
-    setError('');
     setRefreshKey((value) => value + 1);
   }
 
   useEffect(() => {
     if (isUngatedRoute) {
       setAccess(null);
-      setLoading(false);
       return;
     }
     const controller = new AbortController();
     async function checkAccess() {
-      setLoading(true);
-      setError('');
+      const cached = readCachedAccess();
+      if (cached) setAccess(cached);
       try {
-        const adminResponse = await crmApiFetch('/control-panel/access', { signal: controller.signal });
-        if (adminResponse.ok) {
-          window.location.replace('/control-panel');
-          return;
-        }
-        if (adminResponse.status === 401) {
-          window.location.assign('/sign-in');
-          return;
-        }
-        if (adminResponse.status !== 403) {
-          throw new Error('Could not verify platform administrator access.');
-        }
-
         const response = await crmApiFetch('/billing/current', { signal: controller.signal });
         let payload: unknown;
         try {
@@ -160,7 +164,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
           return;
         }
         const activation = data && 'activationRequest' in data ? data.activationRequest : null;
-        setAccess({
+        const nextAccess: WorkspaceAccess = {
           organizationName: organization.name,
           subscription: {
             planCode: typeof current.planCode === 'string' ? current.planCode : null,
@@ -182,14 +186,13 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
           canManageBilling: data && data.canManageBilling === true,
           payuEnabled: data && data.payuEnabled === true,
           partnerPlansUrl: typeof data.partnerPlansUrl === 'string' && /^https:\/\//i.test(data.partnerPlansUrl) ? data.partnerPlansUrl : null,
-        });
+        };
+        setAccess(nextAccess);
+        try { sessionStorage.setItem(accessCacheKey(), JSON.stringify({ savedAt: Date.now(), access: nextAccess })); } catch { /* Browser storage is optional. */ }
       } catch (caught) {
-        if (!controller.signal.aborted) {
-          setError(caught instanceof Error ? caught.message : 'Could not verify workspace access.');
-        }
+        if (!controller.signal.aborted && !readCachedAccess()) setAccess(null);
       } finally {
         if (!controller.signal.aborted) {
-          setLoading(false);
           setAccessCheckResult((current) => current === 'checking' ? 'still-paused' : current);
         }
       }
@@ -205,7 +208,6 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
     if (!Number.isFinite(expiryTime)) return;
     const delay = Math.min(Math.max(50, expiryTime - Date.now() + 50), 2_147_000_000);
     const timer = window.setTimeout(() => {
-      setLoading(true);
       setRefreshKey((value) => value + 1);
     }, delay);
     return () => window.clearTimeout(timer);
@@ -213,17 +215,8 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
 
   if (isUngatedRoute) return children;
 
-  if (loading) {
-    return <main className="subscription-gate-message" role="status">Checking your workspace subscription…</main>;
-  }
-  if (error) {
-    return <main className="subscription-gate-message" role="alert">
-      <p>{error}</p>
-      <button className="button button-secondary" type="button" onClick={() => window.location.reload()}>Try again</button>
-      <button className="subscription-back" type="button" onClick={() => void signOut()}>Sign out</button>
-    </main>;
-  }
-  if (!access) return null;
+  // Billing is refreshed in the background; API guards enforce subscription access.
+  if (!access) return <SubscriptionContext.Provider value={null}>{children}</SubscriptionContext.Provider>;
   const isExpired = access.subscription.status !== 'active';
   return (
     <SubscriptionContext.Provider value={access}>

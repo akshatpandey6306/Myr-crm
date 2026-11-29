@@ -3,7 +3,7 @@ import { HttpRequest } from "../common/http.types.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
 const managers = new Set(["owner", "admin"]);
-const currencies = ["USD", "CAD", "EUR", "GBP", "INR", "AUD", "JPY", "SGD"] as const;
+const currencies = ["USD", "CAD", "EUR", "GBP", "INR", "AUD", "JPY", "SGD", "AED"] as const;
 const themes = ["default", "ocean", "forest", "sunset", "rose", "slate", "amber", "teal", "berry", "midnight"] as const;
 const dateFormats = ["DD MMM YYYY", "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD"] as const;
 const timeFormats = ["12h", "24h"] as const;
@@ -17,7 +17,7 @@ export class SettingsController {
   async get(@Req() request: HttpRequest) {
     const organizationId = this.organizationId(request);
     const [organization, settings] = await Promise.all([
-      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true } }),
+      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true, subscriptionPlan: true } }),
       this.prisma.organizationSettings.findUnique({ where: { organizationId } }),
     ]);
     if (!organization) throw new NotFoundException({ code: "not_found", message: "Organization not found" });
@@ -25,6 +25,7 @@ export class SettingsController {
       data: {
         organizationId,
         organizationName: organization.name,
+        planCode: organization.subscriptionPlan,
         currency: settings?.currency ?? "USD",
         timezone: settings?.timezone ?? "UTC",
         weekStartsOn: settings?.weekStartsOn ?? 1,
@@ -87,6 +88,10 @@ export class SettingsController {
     if ("crmTheme" in body) {
       if (typeof body.crmTheme !== "string" || !themes.includes(body.crmTheme as (typeof themes)[number])) {
         throw this.invalid("crmTheme must be a supported CRM color theme");
+      }
+      const organization = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { subscriptionPlan: true } });
+      if (organization?.subscriptionPlan !== "business") {
+        throw new ForbiddenException({ code: "feature_requires_upgrade", message: "CRM theme customization is available on the Business plan. Upgrade to change theme." });
       }
       settingsPatch.crmTheme = body.crmTheme;
     }

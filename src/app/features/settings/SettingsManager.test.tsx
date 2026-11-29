@@ -15,6 +15,7 @@ const apiFetchMock = vi.mocked(crmApiFetch);
 const initialSettings = {
   organizationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   organizationName: 'Northstar Studio',
+  planCode: 'business',
   currency: 'USD',
   timezone: 'UTC',
   weekStartsOn: 1,
@@ -51,12 +52,12 @@ describe('SettingsManager', () => {
   });
 
   it('keeps preferences read-only when the server says the member cannot edit', async () => {
-    apiFetchMock.mockResolvedValue(jsonResponse({ data: { ...initialSettings, canEdit: false } }));
+    apiFetchMock.mockResolvedValue(jsonResponse({ data: { ...initialSettings, planCode: 'starter', canEdit: false } }));
     render(<SettingsManager />);
 
     expect(await screen.findByLabelText('Workspace name')).toBeDisabled();
     expect(screen.getByRole('combobox', { name: /Currency/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Use default color' })).toBeDisabled();
+    expect(await screen.findByText('Ask your workspace owner to upgrade to Business to change theme')).toBeInTheDocument();
   });
 
   it('applies a selected CRM theme and can restore the default colors', async () => {
@@ -66,7 +67,7 @@ describe('SettingsManager', () => {
     document.body.append(appShell);
     render(<SettingsManager />);
 
-    await user.click(screen.getByRole('button', { name: 'Teal' }));
+    await user.click(await screen.findByRole('button', { name: 'Teal' }));
     expect(appShell).toHaveAttribute('data-crm-theme', 'teal');
     expect(apiFetchMock).toHaveBeenLastCalledWith('/settings', expect.objectContaining({
       method: 'PATCH',

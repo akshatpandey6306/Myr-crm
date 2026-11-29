@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { crmApiFetch } from '../../../lib/api-client';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 import styles from '../SettingsPanels.module.css';
 
 type PermissionProfile = 'admin' | 'sales_manager' | 'sales_rep' | 'read_only';
@@ -39,6 +40,7 @@ export default function RolesSettingsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [newRole, setNewRole] = useState({ name: '', description: '', permissionProfile: 'sales_rep' as PermissionProfile });
 
   const load = useCallback(async () => {

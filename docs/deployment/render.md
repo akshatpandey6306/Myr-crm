@@ -56,8 +56,8 @@ server secrets in `NEXT_PUBLIC_*` variables.
 
 ```text
 NODE_ENV=production
-NODE_VERSION=22.16.0
-DATABASE_URL=<Supabase Session Pooler connection string on port 5432>
+NODE_VERSION=24.15.0
+DATABASE_URL=<Supabase Session Pooler connection string on port 5432 with sslmode=require>
 API_PORT=4000
 API_PROXY_URL=http://127.0.0.1:4000/api/v1
 WEB_ORIGIN=https://<your-render-service>.onrender.com

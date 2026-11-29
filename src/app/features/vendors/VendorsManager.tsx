@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { crmApiFetch } from '../../../lib/api-client';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 
 type VendorStatus = 'ACTIVE' | 'PENDING' | 'ON_HOLD';
 type Vendor = {
@@ -181,6 +182,7 @@ export default function VendorsManager() {
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [workspaceVersion, setWorkspaceVersion] = useState(0);
   const workspaceVersionRef = useRef(0);
 

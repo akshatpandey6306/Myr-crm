@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { crmApiFetch } from '../../lib/api-client';
+import { useWorkspaceAutoRefresh } from './WorkspaceAutoRefresh';
 
 type Notification = {
   id: string;
@@ -38,6 +39,7 @@ export default function NotificationPopover() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

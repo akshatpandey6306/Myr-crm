@@ -63,6 +63,10 @@ treated as agreed.
 
 ## Local development
 
+Use Node.js **24.15.0** or newer within the 24.x line, as required by
+`package.json` and `.nvmrc`. On Windows, select that version in your Node
+version manager before running `npm install`.
+
 Copy `.env.example` to `.env`, then start PostgreSQL and initialize the API
 database:
 
@@ -222,6 +226,35 @@ for the current service map, ownership, local workflow, and remaining migration.
 
 Update this section whenever implementation changes are made. Include what
 changed, checks actually run, and any important remaining limitation.
+
+- 2026-11-29: Kept Overview navigation on Next.js client-side links and added
+  a workspace-scoped Auto refresh switch in the top bar. When enabled, the
+  current page's workspace data refreshes every 45 seconds while the tab is
+  visible and no dialog is open; the switch is on by default and can be paused.
+  Refresh requests revalidate active module data without reloading the browser
+  document. Frontend typecheck passed. Feature data refreshes when its page is
+  active; background data for unmounted pages is not fetched.
+
+- 2026-11-29: Cached enabled-module lists for 30 seconds per workspace and
+  refreshes them in the background, so returning to a workspace can render its
+  correct sidebar immediately. Lead, contact, and company dialogs now portal to
+  the workspace shell so desktop overlays span across the fixed sidebar while
+  retaining the selected CRM theme. Frontend typecheck passed; API authorization
+  still enforces current module access independently of the sidebar cache.
+
+- 2026-11-28: Expanded Lead, Contact, Company, Deal, and invoice dialogs to
+  use the desktop workspace area, with viewport-sized scrolling and mobile
+  sizing. Added an invoice preview action to the invoice list and details view,
+  with customer, item, tax, total, and terms information aligned with the
+  print/PDF output. Invoice view now supports recording a payment and creating
+  its receipt without leaving the detail page. Lead loading now waits for a
+  selected workspace, clears tenant data
+  on workspace changes, times out stalled requests with a retryable error, and
+  reuses the assignment-settings permission response instead of making a second
+  `/auth/me` request. Workspace identity checks now fail to a retryable
+  unavailable state after eight seconds. Checks: not run. The local source
+  folder has no Git metadata, so branch association and remote push were not
+  available from this checkout.
 
 - 2026-11-17: Reworked the PayU subscription return flow so verified outcomes
   return to `/subscription` with a transaction reference, show a clear result,

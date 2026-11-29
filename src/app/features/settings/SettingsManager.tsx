@@ -3,12 +3,16 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { crmApiFetch } from '../../../lib/api-client';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 import { CRM_THEMES, setCrmTheme, type CrmTheme } from '../../../lib/crm-theme';
 import styles from './SettingsManager.module.css';
+import { announceWorkspacePreferenceChange, writeWorkspacePreference } from '../../../lib/workspace-preferences';
+import { formatConvertedWorkspaceCurrency, useWorkspaceExchangeRate } from '../../../lib/use-workspace-currency';
 
 type Settings = {
   organizationId: string;
   organizationName: string;
+  planCode: string;
   currency: string;
   timezone: string;
   weekStartsOn: number;
@@ -52,10 +56,19 @@ function errorMessage(payload: unknown) {
   return typeof message === 'string' ? message : 'Something went wrong. Please try again.';
 }
 
+async function readResponse(response: Response) {
+  try {
+    return await response.json();
+  } catch {
+    throw new Error(`The CRM API returned an invalid response (HTTP ${response.status}). Check that the API is running and review its logs.`);
+  }
+}
+
 export default function SettingsManager() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [organizationName, setOrganizationName] = useState('');
   const [currency, setCurrency] = useState('USD');
+  const exchangeRate = useWorkspaceExchangeRate(currency);
   const [timezone, setTimezone] = useState('UTC');
   const [weekStartsOn, setWeekStartsOn] = useState(1);
   const [dateFormat, setDateFormat] = useState('DD MMM YYYY');
@@ -65,9 +78,37 @@ export default function SettingsManager() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [theme, setTheme] = useState<CrmTheme>('default');
   const [themeError, setThemeError] = useState('');
+  const [planCode, setPlanCode] = useState<string | null>(null);
   const [previewNow, setPreviewNow] = useState(() => new Date());
+  const [workspaceOwner, setWorkspaceOwner] = useState(false);
+  const [clearingWorkspace, setClearingWorkspace] = useState(false);
+  const [workspaceClearMessage, setWorkspaceClearMessage] = useState('');
+  const canCustomizeTheme = planCode === 'business' && Boolean(settings?.canEdit);
+
+  useEffect(() => {
+    let controller: AbortController | null = null;
+    const loadRole = () => {
+      setPlanCode(null);
+      setRefresh((value) => value + 1);
+      controller?.abort();
+      controller = new AbortController();
+      const requestController = controller;
+      setWorkspaceOwner(false);
+      crmApiFetch('/auth/me', { signal: requestController.signal }).then((response) => response.json()).then((payload) => {
+        if (requestController.signal.aborted || !Array.isArray(payload?.organizations)) return;
+        let selectedId = '';
+        try { selectedId = JSON.parse(sessionStorage.getItem('myr.organization') ?? 'null')?.id ?? ''; } catch { /* no selected workspace yet */ }
+        const selected = payload.organizations.find((item: { id?: string }) => item.id === selectedId) ?? payload.organizations[0];
+        setWorkspaceOwner(selected?.role === 'owner');
+      }).catch(() => undefined);
+    };
+    loadRole();
+    window.addEventListener('myr:organization-changed', loadRole);
+    return () => { window.removeEventListener('myr:organization-changed', loadRole); controller?.abort(); };
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setPreviewNow(new Date()), 30_000);
@@ -82,11 +123,12 @@ export default function SettingsManager() {
       setError('');
       try {
         const response = await crmApiFetch('/settings', { signal: controller.signal });
-        const payload = await response.json();
+        const payload = await readResponse(response);
         if (!response.ok) throw new Error(errorMessage(payload));
         if (active) {
           const value = payload.data as Settings;
           setSettings(value);
+          setPlanCode(value.planCode ?? null);
           setOrganizationName(value.organizationName);
           setCurrency(value.currency);
           setTimezone(value.timezone);
@@ -110,6 +152,7 @@ export default function SettingsManager() {
   }, [refresh]);
 
   async function chooseTheme(value: CrmTheme) {
+    if (!canCustomizeTheme) return;
     setThemeError('');
     try {
       const response = await crmApiFetch('/settings', {
@@ -117,13 +160,33 @@ export default function SettingsManager() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ crmTheme: value }),
       });
-      const payload = await response.json();
+      const payload = await readResponse(response);
       if (!response.ok) throw new Error(errorMessage(payload));
       setTheme(value);
       setCrmTheme(value);
     } catch (cause) {
       setThemeError(cause instanceof Error ? cause.message : 'Could not save this workspace color.');
     }
+  }
+
+  async function clearWorkspaceRecords() {
+    const confirmation = window.prompt('This removes CRM records across every enabled workspace module. Your workspace, users, plan, and settings stay in place. Type CLEAR WORKSPACE to continue.');
+    if (confirmation !== 'CLEAR WORKSPACE') return;
+    setClearingWorkspace(true);
+    setWorkspaceClearMessage('');
+    try {
+      const response = await crmApiFetch('/demo-data/workspace', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation }),
+      });
+      const payload = await readResponse(response);
+      if (!response.ok) throw new Error(errorMessage(payload));
+      setWorkspaceClearMessage('Workspace records cleared. Your subscription, members, and settings were kept.');
+      window.dispatchEvent(new Event('myr:demo-data-changed'));
+    } catch (cause) {
+      setWorkspaceClearMessage(cause instanceof Error ? cause.message : 'Could not clear workspace records.');
+    } finally { setClearingWorkspace(false); }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -137,7 +200,7 @@ export default function SettingsManager() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ organizationName, currency, timezone, weekStartsOn, dateFormat, timeFormat }),
       });
-      const payload = await response.json();
+      const payload = await readResponse(response);
       if (!response.ok) throw new Error(errorMessage(payload));
       setSettings(payload.data as Settings);
       setOrganizationName(payload.data.organizationName);
@@ -146,6 +209,8 @@ export default function SettingsManager() {
       setWeekStartsOn(payload.data.weekStartsOn);
       setDateFormat(payload.data.dateFormat);
       setTimeFormat(payload.data.timeFormat);
+      writeWorkspacePreference('currency', payload.data.currency);
+      announceWorkspacePreferenceChange('currency', payload.data.currency);
       setNotice('Workspace settings saved.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save workspace settings.');
@@ -160,7 +225,7 @@ export default function SettingsManager() {
     weekStartsOn !== settings.weekStartsOn || dateFormat !== settings.dateFormat || timeFormat !== settings.timeFormat
   ));
   const previewDate = formatRegionalPreview(timezone, dateFormat, timeFormat, previewNow);
-  const previewMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(1280.5);
+  const previewMoney = formatConvertedWorkspaceCurrency(1280.5, currency, exchangeRate);
   const settingsErrorMessage = error === 'Unexpected error'
     ? 'The settings API could not load this workspace. Check that the API is running and its database migrations are current.'
     : error;
@@ -172,11 +237,11 @@ export default function SettingsManager() {
       <span className={`${styles.saveState} ${dirty ? styles.saveStateDirty : ''}`}><i />{dirty ? 'Unsaved changes' : 'All settings saved'}</span>
     </section>
     {notice && <div className="module-notice" role="status"><span>{notice}</span><button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
-    {error && <div className="leads-error" role="alert"><div><strong>Settings couldn’t load</strong><span>{settingsErrorMessage}</span></div>{error.toLowerCase().includes('token') || error.toLowerCase().includes('authenticated') ? <Link href="/sign-in">Sign in</Link> : <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button>}</div>}
+    {error && <div className="leads-error" role="alert"><div><strong>Settings couldn’t load</strong><span>{settingsErrorMessage}</span></div>{error.toLowerCase().includes('unauthorized') || error.toLowerCase().includes('session expired') ? <Link href="/sign-in">Sign in</Link> : <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button>}</div>}
     <form className={styles.form} onSubmit={(event) => void save(event)} aria-busy={loading}>
       <div className={styles.formHeading}><div><span className={styles.eyebrow}>REGIONAL PREFERENCES</span><h2>Workspace preferences</h2><p>{editable ? 'Changes apply across this organization.' : 'These preferences are managed by an organization manager.'}</p></div><span className={styles.workspaceMark} aria-hidden="true">A–Z</span></div>
       <label className={styles.field}>Workspace name<input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} maxLength={160} required disabled={loading || busy || !editable} /></label>
-      <label className={styles.field}>Currency<select value={currency} onChange={(event) => setCurrency(event.target.value)} disabled={loading || busy || !editable}><option value="INR">INR · Indian Rupee</option><option value="USD">USD · US Dollar</option><option value="CAD">CAD · Canadian Dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · British Pound</option><option value="AUD">AUD · Australian Dollar</option><option value="JPY">JPY · Japanese Yen</option><option value="SGD">SGD · Singapore Dollar</option></select><small>Display preference only; existing amounts are not converted.</small></label>
+      <label className={styles.field}>Currency<select value={currency} onChange={(event) => setCurrency(event.target.value)} disabled={loading || busy || !editable}><option value="INR">INR · Indian Rupee</option><option value="USD">USD · US Dollar</option><option value="CAD">CAD · Canadian Dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · British Pound</option><option value="AUD">AUD · Australian Dollar</option><option value="JPY">JPY · Japanese Yen</option><option value="SGD">SGD · Singapore Dollar</option><option value="AED">AED · UAE Dirham</option></select><small>Amounts convert from INR using the latest available reference rate.</small></label>
       <label className={styles.field}>Time zone<select value={timezone} onChange={(event) => setTimezone(event.target.value)} disabled={loading || busy || !editable}>{!timezones.includes(timezone) && <option value={timezone}>{timezone}</option>}{timezones.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
       <label className={styles.field}>Week starts on<select value={weekStartsOn} onChange={(event) => setWeekStartsOn(Number(event.target.value))} disabled={loading || busy || !editable}>{weekdays.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
       <label className={styles.field}>Date format<select value={dateFormat} onChange={(event) => setDateFormat(event.target.value)} disabled={loading || busy || !editable}><option value="DD MMM YYYY">16 Nov 2026</option><option value="MM/DD/YYYY">11/16/2026</option><option value="DD/MM/YYYY">16/11/2026</option><option value="YYYY-MM-DD">2026-11-16</option></select><small>Choose how dates appear in your workspace.</small></label>
@@ -186,10 +251,10 @@ export default function SettingsManager() {
     <div className={styles.appearanceStack}>
     <section className={styles.appearance} aria-labelledby="appearance-heading">
       <div className={styles.appearanceHeading}>
-        <div><h2 id="appearance-heading">CRM colors</h2><p>{editable ? 'Choose colors for this workspace. Sign-in pages and other workspaces keep their own appearance.' : 'This workspace appearance is managed by its administrator.'}</p></div>
-        <button className="button button-secondary" type="button" onClick={() => void chooseTheme('default')} disabled={loading || busy || !editable}>Use default color</button>
+        <div><h2 id="appearance-heading">CRM colors</h2><p>{canCustomizeTheme ? 'Choose colors for this workspace. Sign-in pages and other workspaces keep their own appearance.' : 'CRM color themes are included with the Business plan.'}</p></div>
+        {canCustomizeTheme && <button className="button button-secondary" type="button" onClick={() => void chooseTheme('default')} disabled={loading || busy}>Use default color</button>}
       </div>
-      <div className={styles.themeGrid} role="group" aria-label="CRM color themes">
+      {canCustomizeTheme ? <div className={styles.themeGrid} role="group" aria-label="CRM color themes">
         {CRM_THEMES.map((option) => (
           <button
             className={`${styles.themeOption}${theme === option.id ? ` ${styles.themeSelected}` : ''}`}
@@ -197,7 +262,7 @@ export default function SettingsManager() {
             key={option.id}
             aria-pressed={theme === option.id}
             onClick={() => void chooseTheme(option.id)}
-            disabled={loading || busy || !editable}
+            disabled={loading || busy}
           >
             <span className={styles.themeSwatches} aria-hidden="true">
               {option.colors.map((color) => <i key={color} style={{ backgroundColor: color }} />)}
@@ -206,7 +271,10 @@ export default function SettingsManager() {
             {theme === option.id && <span className={styles.themeCheck} aria-hidden="true">✓</span>}
           </button>
         ))}
-      </div>
+      </div> : <div className={styles.themeLocked} aria-label="Theme customization locked">
+        <div className={`${styles.themeGrid} ${styles.themeGridBlurred}`} aria-hidden="true">{CRM_THEMES.slice(0, 5).map((option) => <div className={styles.themeOption} key={option.id}><span className={styles.themeSwatches}>{option.colors.map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span><span>{option.name}</span></div>)}</div>
+        <div className={styles.themeLockOverlay}><span aria-hidden="true">🔒</span><strong>{!settings?.canEdit ? 'Ask your workspace owner to upgrade to Business to change theme' : 'Upgrade to Business to change theme'}</strong>{settings?.canEdit && <Link className="button button-primary" href="/settings/billing">View plans</Link>}</div>
+      </div>}
       {themeError && <p className={styles.themeError} role="alert">{themeError}</p>}
     </section>
     <section className={styles.weekPreview} aria-labelledby="week-preview-heading">
@@ -218,5 +286,10 @@ export default function SettingsManager() {
       <p>Choose a starting day here or in preferences. Save changes to apply it to this workspace.</p>
     </section>
     </div>
+    {workspaceOwner && <section className={styles.clearWorkspace} aria-labelledby="clear-workspace-title">
+      <div><span className={styles.eyebrow}>WORKSPACE DATA</span><h2 id="clear-workspace-title">Clear workspace records</h2><p>Remove CRM records in all enabled modules. Workspace members, plan, and settings are kept.</p></div>
+      <button type="button" className="button button-secondary" onClick={() => void clearWorkspaceRecords()} disabled={clearingWorkspace}>{clearingWorkspace ? 'Clearing workspace…' : 'Clear workspace data'}</button>
+      {workspaceClearMessage && <p role="status">{workspaceClearMessage}</p>}
+    </section>}
   </section>;
 }

@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { crmApiFetch } from '../../lib/api-client';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../lib/workspace-preferences';
 import { crmNavigation, navigationForModules } from '../../lib/crm-navigation';
+import { WorkspaceAutoRefreshControl } from './WorkspaceAutoRefresh';
 
 const navigationGlyphs: Record<string, string> = {
   grid: '⊞', users: '♙', contact: '◎', building: '▦', briefcase: '◇',
@@ -36,11 +37,14 @@ export default function CrmShell({ active, children }: { active: string; childre
     };
     loadSidebarPreference();
     window.addEventListener('myr:organization-changed', loadSidebarPreference);
-    const refreshTenantData = () => window.location.reload();
-    window.addEventListener('myr:organization-changed', refreshTenantData);
+    const reloadForWorkspaceSwitch = (event: Event) => {
+      const detail = (event as CustomEvent<{ initial?: boolean }>).detail;
+      if (detail?.initial !== true) window.location.reload();
+    };
+    window.addEventListener('myr:organization-changed', reloadForWorkspaceSwitch);
     return () => {
       window.removeEventListener('myr:organization-changed', loadSidebarPreference);
-      window.removeEventListener('myr:organization-changed', refreshTenantData);
+      window.removeEventListener('myr:organization-changed', reloadForWorkspaceSwitch);
     };
   }, []);
 
@@ -94,6 +98,7 @@ export default function CrmShell({ active, children }: { active: string; childre
             <SubscriptionExpiryBanner />
             <GlobalSearch />
             <NotificationPopover />
+            <WorkspaceAutoRefreshControl />
             <ProfileMenu />
             <span className="preview-chip"><span />{['Leads', 'Contacts', 'Companies', 'Deals', 'Team', 'Subscription'].includes(active) ? 'Live workspace' : 'Preview data'}</span>
             <button className="header-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>

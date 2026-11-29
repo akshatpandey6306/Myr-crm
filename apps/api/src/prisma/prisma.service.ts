@@ -45,6 +45,15 @@ function normalizePostgresUrl(value: string) {
   return null;
 }
 
+export function hasPostgresTls(url: string) {
+  try {
+    const mode = new URL(url).searchParams.get("sslmode")?.toLowerCase();
+    return mode === "require" || mode === "verify-ca" || mode === "verify-full";
+  } catch {
+    return false;
+  }
+}
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
@@ -52,6 +61,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     if (!connectionString) throw new Error("DATABASE_URL is required to start the API");
     const normalizedConnectionString = normalizePostgresUrl(connectionString);
     if (!normalizedConnectionString) throw new Error("DATABASE_URL must contain a valid PostgreSQL URL with a host and database name. Check the scheme, host, and database name; special characters in username/password are safely encoded at startup.");
+    if (process.env.NODE_ENV === "production" && !hasPostgresTls(normalizedConnectionString)) {
+      throw new Error("DATABASE_URL must enable PostgreSQL TLS with sslmode=require, verify-ca, or verify-full in production.");
+    }
     // Supabase's pooled connection can take longer than Prisma's 2s/5s
     // interactive-transaction defaults, especially while the CRM is warming
     // up or plan updates fan out to existing workspaces. Give transactions

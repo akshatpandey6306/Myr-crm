@@ -67,4 +67,20 @@ describe("SettingsController", () => {
     await assert.rejects(controller.update(request(), { weekStartsOn: 7 }), BadRequestException);
     await assert.rejects(controller.update(request(), { timezone: "Mars/Olympus" }), BadRequestException);
   });
+
+  it("allows theme changes only on the Business plan", async () => {
+    const starter = new SettingsController({ organization: { findUnique: async () => ({ subscriptionPlan: "starter" }) } } as never);
+    await assert.rejects(starter.update(request(), { crmTheme: "teal" }), ForbiddenException);
+
+    const tx = {
+      organization: { findUnique: async () => ({ id: organizationId, name: "Northstar" }) },
+      organizationSettings: { upsert: async () => ({ currency: "USD", timezone: "UTC", weekStartsOn: 1, dateFormat: "DD MMM YYYY", timeFormat: "12h", crmTheme: "teal", updatedAt: new Date("2026-11-28T00:00:00.000Z") }) },
+    };
+    const business = new SettingsController({
+      organization: { findUnique: async () => ({ subscriptionPlan: "business" }) },
+      $transaction: async (operation: (value: unknown) => Promise<unknown>) => operation(tx),
+    } as never);
+    const result = await business.update(request(), { crmTheme: "teal" });
+    assert.equal(result.data.crmTheme, "teal");
+  });
 });

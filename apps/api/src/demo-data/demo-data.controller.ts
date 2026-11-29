@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { BadRequestException, Controller, Delete, ForbiddenException, Get, Inject, Injectable, Post, Req, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Inject, Injectable, Param, Post, Req, UnauthorizedException } from "@nestjs/common";
 import { HttpRequest } from "../common/http.types.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
@@ -115,8 +115,11 @@ export class DemoDataService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async status(organizationId: string) {
-    const counts = await this.counts(organizationId);
-    return { data: { loaded: Object.values(counts).some((count) => count > 0), counts } };
+    const [counts, marker] = await Promise.all([
+      this.counts(organizationId),
+      this.prisma.organizationDemoData.findUnique({ where: { organizationId }, select: { clearedAt: true } }),
+    ]);
+    return { data: { loaded: !marker?.clearedAt && Object.values(counts).some((count) => count > 0), cleared: Boolean(marker?.clearedAt), counts } };
   }
 
   async ensureWorkspaceSamples(organizationId: string, userId: string) {
@@ -146,6 +149,8 @@ export class DemoDataService {
   }
 
   async load(organizationId: string, userId: string) {
+    const marker = await this.prisma.organizationDemoData.findUnique({ where: { organizationId }, select: { clearedAt: true } });
+    if (marker?.clearedAt) return this.status(organizationId);
     const leadIds = ids(organizationId, demoLeadKeys);
     const contactIds = ids(organizationId, demoContactKeys);
     const companyIds = ids(organizationId, demoCompanyKeys);
@@ -587,6 +592,85 @@ export class DemoDataService {
     return { data: { loaded: true, counts: await this.counts(organizationId) } };
   }
 
+  async clearModuleData(organizationId: string, module: string) {
+    await this.prisma.$transaction(async (tx) => {
+      if (module === "leads") {
+        await tx.leadCall.deleteMany({ where: { organizationId } });
+        await tx.leadConversion.deleteMany({ where: { organizationId } });
+        await tx.lead.deleteMany({ where: { organizationId } });
+      } else if (module === "deals") {
+        await tx.leadConversion.updateMany({ where: { organizationId, dealId: { not: null } }, data: { dealId: null } });
+        await tx.deal.deleteMany({ where: { organizationId } });
+      } else if (module === "activities") {
+        await tx.leadCall.deleteMany({ where: { organizationId } });
+        await tx.activity.deleteMany({ where: { organizationId } });
+      } else if (module === "contacts") {
+        await tx.emailMessage.deleteMany({ where: { organizationId } });
+        await tx.billingInvoice.updateMany({ where: { organizationId, contactId: { not: null } }, data: { contactId: null } });
+        await tx.billingQuotation.updateMany({ where: { organizationId, contactId: { not: null } }, data: { contactId: null } });
+        await tx.leadConversion.deleteMany({ where: { organizationId } });
+        await tx.contact.deleteMany({ where: { organizationId } });
+      } else if (module === "companies") {
+        await tx.leadConversion.deleteMany({ where: { organizationId } });
+        await tx.company.updateMany({ where: { organizationId, parentCompanyId: { not: null } }, data: { parentCompanyId: null } });
+        await tx.deal.updateMany({ where: { organizationId, companyId: { not: null } }, data: { companyId: null } });
+        await tx.contact.updateMany({ where: { organizationId, companyId: { not: null } }, data: { companyId: null } });
+        await tx.billingInvoice.updateMany({ where: { organizationId, companyId: { not: null } }, data: { companyId: null } });
+        await tx.billingQuotation.updateMany({ where: { organizationId, companyId: { not: null } }, data: { companyId: null } });
+        await tx.company.deleteMany({ where: { organizationId } });
+      } else if (module === "vendors") {
+        await tx.vendor.deleteMany({ where: { organizationId } });
+      } else if (module === "automation") {
+        await tx.automationRule.deleteMany({ where: { organizationId } });
+      } else if (module === "email") {
+        await tx.emailMessage.deleteMany({ where: { organizationId } });
+      } else if (module === "billing-invoicing") {
+        await tx.billingReceipt.deleteMany({ where: { organizationId } });
+        await tx.billingPayment.deleteMany({ where: { organizationId } });
+        await tx.billingQuotationItem.deleteMany({ where: { organizationId } });
+        await tx.billingQuotation.deleteMany({ where: { organizationId } });
+        await tx.billingInvoiceItem.deleteMany({ where: { organizationId } });
+        await tx.billingInvoice.deleteMany({ where: { organizationId } });
+        await tx.billingProduct.deleteMany({ where: { organizationId } });
+      } else if (module === "audit-logs") {
+        await tx.auditLog.deleteMany({ where: { organizationId } });
+      } else {
+        throw new BadRequestException({ code: "unsupported_module", message: "This module cannot be cleared from its report page" });
+      }
+    });
+    await this.prisma.organizationDemoData.upsert({ where: { organizationId }, update: { clearedAt: new Date() }, create: { organizationId, clearedAt: new Date() } });
+    return { data: { cleared: true } };
+  }
+
+  async clearWorkspaceRecords(organizationId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.billingReceipt.deleteMany({ where: { organizationId } });
+      await tx.billingPayment.deleteMany({ where: { organizationId } });
+      await tx.billingQuotationItem.deleteMany({ where: { organizationId } });
+      await tx.billingQuotation.deleteMany({ where: { organizationId } });
+      await tx.billingInvoiceItem.deleteMany({ where: { organizationId } });
+      await tx.billingInvoice.deleteMany({ where: { organizationId } });
+      await tx.billingProduct.deleteMany({ where: { organizationId } });
+      await tx.billingAuditEvent.deleteMany({ where: { organizationId } });
+      await tx.emailMessage.deleteMany({ where: { organizationId } });
+      await tx.leadCall.deleteMany({ where: { organizationId } });
+      await tx.leadConversion.deleteMany({ where: { organizationId } });
+      await tx.automationRun.deleteMany({ where: { organizationId } });
+      await tx.notification.deleteMany({ where: { organizationId } });
+      await tx.activity.deleteMany({ where: { organizationId } });
+      await tx.deal.deleteMany({ where: { organizationId } });
+      await tx.lead.deleteMany({ where: { organizationId } });
+      await tx.contact.deleteMany({ where: { organizationId } });
+      await tx.company.updateMany({ where: { organizationId, parentCompanyId: { not: null } }, data: { parentCompanyId: null } });
+      await tx.company.deleteMany({ where: { organizationId } });
+      await tx.vendor.deleteMany({ where: { organizationId } });
+      await tx.automationRule.deleteMany({ where: { organizationId } });
+      await tx.auditLog.deleteMany({ where: { organizationId } });
+      await tx.organizationDemoData.upsert({ where: { organizationId }, update: { clearedAt: new Date() }, create: { organizationId, clearedAt: new Date() } });
+    });
+    return { data: { cleared: true } };
+  }
+
   async clear(organizationId: string) {
     const leadIds = ids(organizationId, demoLeadKeys);
     const contactIds = ids(organizationId, demoContactKeys);
@@ -643,12 +727,11 @@ export class DemoDataService {
       await tx.pipeline.deleteMany({ where: { organizationId, id: pipelineId } });
       await tx.membership.deleteMany({ where: { organizationId, userId: { in: memberIds } } });
       await tx.user.deleteMany({ where: { id: { in: memberIds }, memberships: { none: {} }, sessions: { none: {} } } });
-    });
-
-    await this.prisma.organizationDemoData.upsert({
-      where: { organizationId },
-      update: { clearedAt: new Date() },
-      create: { organizationId, clearedAt: new Date() },
+      await tx.organizationDemoData.upsert({
+        where: { organizationId },
+        update: { clearedAt: new Date() },
+        create: { organizationId, clearedAt: new Date() },
+      });
     });
 
     return { data: { loaded: false, counts: await this.counts(organizationId) } };
@@ -698,8 +781,32 @@ export class DemoDataController {
 
   @Delete("clear")
   async clear(@Req() request: HttpRequest) {
-    const { organizationId } = this.requireAdministrator(request);
+    const { organizationId } = this.requireOwner(request);
     return this.demoData.clear(organizationId);
+  }
+
+  @Delete("module/:module")
+  async clearModule(@Req() request: HttpRequest, @Param("module") module: string) {
+    const { organizationId } = this.requireOwner(request);
+    const allowed = ["leads", "deals", "activities", "contacts", "companies", "vendors", "automation", "email", "billing-invoicing", "audit-logs"];
+    if (!allowed.includes(module)) throw new BadRequestException({ code: "unsupported_module", message: "This module cannot be cleared from its report page" });
+    const enabledFeature = module === "pipelines" ? "deals" : module;
+    if (!request.workspaceEnabledModules?.includes(enabledFeature)) throw new ForbiddenException({ code: "module_disabled", message: "This module is not included in the workspace subscription" });
+    return this.demoData.clearModuleData(organizationId, module);
+  }
+
+  @Delete("workspace")
+  async clearWorkspace(@Req() request: HttpRequest, @Body() body: { confirmation?: unknown }) {
+    const { organizationId } = this.requireOwner(request);
+    if (body?.confirmation !== "CLEAR WORKSPACE") throw new BadRequestException({ code: "confirmation_required", message: 'Enter "CLEAR WORKSPACE" to confirm' });
+    return this.demoData.clearWorkspaceRecords(organizationId);
+  }
+
+  private requireOwner(request: HttpRequest) {
+    if (!request.userId) throw new UnauthorizedException({ code: "unauthorized", message: "Authenticated user required" });
+    if (!request.orgId) throw new BadRequestException({ code: "org_required", message: "Organization context required" });
+    if (request.organizationRole !== "owner") throw new ForbiddenException({ code: "forbidden", message: "Only the workspace Owner can clear sample data" });
+    return { organizationId: request.orgId, userId: request.userId };
   }
 
   private requireAdministrator(request: HttpRequest) {

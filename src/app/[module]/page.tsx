@@ -31,6 +31,7 @@ import MembersManager from '../features/team/MembersManager';
 import BillingManager from '../features/billing-invoicing/BillingManager';
 import { useWorkspaceModuleAccess } from '../components/WorkspaceModuleAccess';
 import { readWorkspacePreference, workspacePreferenceKey, writeWorkspacePreference } from '../../lib/workspace-preferences';
+import { WorkspaceAutoRefreshControl } from '../components/WorkspaceAutoRefresh';
 
 const navigation = [
   ['Overview', '/'], ['Leads', '/leads'], ['Contacts', '/contacts'],
@@ -106,8 +107,9 @@ export default function ModulePage({ params }: { params: Promise<{ module: strin
       void loadActivities();
       const refreshActivities = () => { void loadActivities(); };
       window.addEventListener('myr:organization-changed', refreshActivities);
+      window.addEventListener('myr:workspace-refresh', refreshActivities);
       window.addEventListener('myr:demo-data-changed', refreshActivities);
-      return () => { active = false; window.removeEventListener('myr:organization-changed', refreshActivities); window.removeEventListener('myr:demo-data-changed', refreshActivities); };
+      return () => { active = false; window.removeEventListener('myr:organization-changed', refreshActivities); window.removeEventListener('myr:workspace-refresh', refreshActivities); window.removeEventListener('myr:demo-data-changed', refreshActivities); };
     }
     const loadPreviewRows = () => {
       const saved = sessionStorage.getItem(workspacePreferenceKey(`preview.${moduleName}`));
@@ -115,7 +117,8 @@ export default function ModulePage({ params }: { params: Promise<{ module: strin
     };
     loadPreviewRows();
     window.addEventListener('myr:organization-changed', loadPreviewRows);
-    return () => window.removeEventListener('myr:organization-changed', loadPreviewRows);
+    window.addEventListener('myr:workspace-refresh', loadPreviewRows);
+    return () => { window.removeEventListener('myr:organization-changed', loadPreviewRows); window.removeEventListener('myr:workspace-refresh', loadPreviewRows); };
   }, [data, moduleName]);
   useEffect(() => {
     if (enabledModules === null || enabledModules.includes(moduleName)) return;
@@ -212,6 +215,7 @@ export default function ModulePage({ params }: { params: Promise<{ module: strin
             <SubscriptionExpiryBanner />
             <GlobalSearch />
             <NotificationPopover />
+            <WorkspaceAutoRefreshControl />
             <ProfileMenu />
             <span className="preview-chip"><span />{['Leads', 'Contacts', 'Companies', 'Vendors', 'Billing & Invoicing', 'Deals', 'Email', 'Reports', 'Audit Logs', 'Settings', 'Team'].includes(data.title) ? 'Live workspace' : 'Preview data'}</span>
             <button className="header-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>

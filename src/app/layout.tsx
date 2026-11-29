@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import CrmThemeProvider from "./components/CrmThemeProvider";
 import { WorkspaceAccessGate } from "./components/WorkspaceAccessGate";
 import { WorkspaceModuleAccessProvider } from "./components/WorkspaceModuleAccess";
+import { WorkspaceAutoRefreshProvider } from "./components/WorkspaceAutoRefresh";
 import "./globals.css";
 
 // Request-bound CSP nonces must be attached during server rendering rather than static prerendering.
@@ -28,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body><CrmThemeProvider><WorkspaceAccessGate><WorkspaceModuleAccessProvider>{children}</WorkspaceModuleAccessProvider></WorkspaceAccessGate></CrmThemeProvider></body>
+      <body><CrmThemeProvider><WorkspaceAutoRefreshProvider><WorkspaceAccessGate><WorkspaceModuleAccessProvider>{children}</WorkspaceModuleAccessProvider></WorkspaceAccessGate></WorkspaceAutoRefreshProvider></CrmThemeProvider></body>
     </html>
   );
 }

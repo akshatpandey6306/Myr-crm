@@ -31,6 +31,9 @@ export class CompaniesController {
     @Query("archived") archived?: string,
   ) {
     const organizationId = this.organizationId(request);
+    const canViewContacts = request.enabledModules?.includes("contacts") ?? false;
+    const canViewDeals = request.enabledModules?.includes("deals") ?? false;
+    const canViewActivities = request.enabledModules?.includes("activities") ?? false;
     if (query && query.length > 120) throw this.invalid("q must be at most 120 characters");
     const { page, pageSize } = this.pagination(pageValue, pageSizeValue);
     const sortBy = sortByValue ?? "createdAt";
@@ -76,11 +79,11 @@ export class CompaniesController {
         orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: { where: { archivedAt: null } }, deals: { where: { archivedAt: null } } } } },
+        include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: canViewContacts ? { where: { archivedAt: null } } : false, deals: canViewDeals ? { where: { archivedAt: null } } : false } } },
       }),
     ]);
     const companyIds = companies.map(({ id }) => id);
-    const [lastActivityRows, nextFollowUpRows] = companyIds.length
+    const [lastActivityRows, nextFollowUpRows] = companyIds.length && canViewActivities
       ? await Promise.all([
         this.prisma.activity.groupBy({ by: ["relatedToId"], where: { organizationId, archivedAt: null, relatedToType: "COMPANY", relatedToId: { in: companyIds } }, _max: { createdAt: true } }),
         this.prisma.activity.groupBy({ by: ["relatedToId"], where: { organizationId, archivedAt: null, relatedToType: "COMPANY", relatedToId: { in: companyIds }, status: { in: ["OPEN", "IN_PROGRESS"] }, dueAt: { gte: new Date() } }, _min: { dueAt: true } }),
@@ -90,9 +93,8 @@ export class CompaniesController {
     const nextFollowUpByCompany = new Map(nextFollowUpRows.map((row) => [row.relatedToId, row._min.dueAt]));
     return {
       data: companies.map((company) => ({
-        ...this.present(company),
-        lastActivityAt: lastActivityByCompany.get(company.id)?.toISOString() ?? null,
-        nextFollowUpAt: nextFollowUpByCompany.get(company.id)?.toISOString() ?? null,
+        ...this.present(company, request.enabledModules ?? []),
+        ...(canViewActivities ? { lastActivityAt: lastActivityByCompany.get(company.id)?.toISOString() ?? null, nextFollowUpAt: nextFollowUpByCompany.get(company.id)?.toISOString() ?? null } : {}),
       })),
       meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
     };
@@ -103,13 +105,14 @@ export class CompaniesController {
     const organizationId = this.organizationId(request);
     const ownerUserId = assignedOwnerFilter(request);
     const where = { organizationId, archivedAt: null, ...(ownerUserId ? { ownerUserId } : {}) };
+    const canViewDeals = request.enabledModules?.includes("deals") ?? false;
     const [total, grouped, openDeals] = await Promise.all([
       this.prisma.company.count({ where }),
       this.prisma.company.groupBy({ by: ["status"], where, _count: { _all: true } }),
-      this.prisma.deal.aggregate({ where: { organizationId, archivedAt: null, status: "OPEN", ...(ownerUserId ? { ownerUserId } : {}) }, _sum: { value: true } }),
+      canViewDeals ? this.prisma.deal.aggregate({ where: { organizationId, archivedAt: null, status: "OPEN", ...(ownerUserId ? { ownerUserId } : {}) }, _sum: { value: true } }) : Promise.resolve({ _sum: { value: null } }),
     ]);
     const counts = Object.fromEntries(grouped.map((row) => [row.status.toLowerCase(), row._count._all]));
-    return { data: { total, customers: counts.customer ?? 0, prospects: counts.prospect ?? 0, opportunities: counts.opportunity ?? 0, openPipelineValue: openDeals._sum.value?.toString() ?? "0", byStatus: counts } };
+    return { data: { total, customers: counts.customer ?? 0, prospects: counts.prospect ?? 0, opportunities: counts.opportunity ?? 0, ...(canViewDeals ? { openPipelineValue: openDeals._sum.value?.toString() ?? "0" } : {}), byStatus: counts } };
   }
 
   @Post()
@@ -121,21 +124,23 @@ export class CompaniesController {
     const parentCompanyId = await this.resolveParent(organizationId, null, body.parentCompanyId);
     const company = await this.prisma.company.create({
       data: { ...data, organizationId, ownerUserId: ownerUserId ?? userId, createdByUserId: userId, ...(parentCompanyId !== undefined ? { parentCompanyId } : {}) },
-      include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: { where: { archivedAt: null } }, deals: { where: { archivedAt: null } } } } },
+      include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: (request.enabledModules?.includes("contacts") ?? false) ? { where: { archivedAt: null } } : false, deals: (request.enabledModules?.includes("deals") ?? false) ? { where: { archivedAt: null } } : false } } },
     });
-    return { data: this.present(company as Parameters<typeof this.present>[0]) };
+    return { data: this.present(company as unknown as Parameters<typeof this.present>[0], request.enabledModules ?? []) };
   }
 
   @Get(":id")
   async get(@Req() request: HttpRequest, @Param("id") id: string) {
     const organizationId = this.organizationId(request);
+    const canViewContacts = request.enabledModules?.includes("contacts") ?? false;
+    const canViewDeals = request.enabledModules?.includes("deals") ?? false;
     const ownerUserId = assignedOwnerFilter(request);
     const company = await this.prisma.company.findFirst({
       where: { id, organizationId, archivedAt: null, ...(ownerUserId ? { ownerUserId } : {}) },
-      include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: { where: { archivedAt: null } }, deals: { where: { archivedAt: null } } } }, contacts: { where: { archivedAt: null }, select: { id: true, name: true, email: true, phone: true, title: true, companyId: true, owner: { select: { user: { select: { name: true } } } } }, orderBy: { name: "asc" }, take: 100 }, deals: { where: { archivedAt: null }, select: { id: true, name: true, value: true, closeDate: true, status: true, owner: { select: { user: { select: { name: true } } } }, pipeline: { select: { name: true } }, stage: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 100 } },
+      include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: canViewContacts ? { where: { archivedAt: null } } : false, deals: canViewDeals ? { where: { archivedAt: null } } : false } }, contacts: canViewContacts ? { where: { archivedAt: null }, select: { id: true, name: true, email: true, phone: true, title: true, companyId: true, owner: { select: { user: { select: { name: true } } } } }, orderBy: { name: "asc" }, take: 100 } : false, deals: canViewDeals ? { where: { archivedAt: null }, select: { id: true, name: true, value: true, closeDate: true, status: true, owner: { select: { user: { select: { name: true } } } }, pipeline: { select: { name: true } }, stage: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 100 } : false },
     });
     if (!company) throw new NotFoundException({ code: "not_found", message: "Company not found" });
-    return { data: this.present(company) };
+    return { data: this.present(company as unknown as Parameters<typeof this.present>[0], request.enabledModules ?? []) };
   }
 
   @Patch(":id")
@@ -154,10 +159,10 @@ export class CompaniesController {
     if (result.count === 0) throw new NotFoundException({ code: "not_found", message: "Company not found" });
     const company = await this.prisma.company.findFirst({
       where: { id, organizationId, archivedAt: null, ...(ownerUserId ? { ownerUserId } : {}) },
-      include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: { where: { archivedAt: null } }, deals: { where: { archivedAt: null } } } } },
+      include: { owner: { include: { user: { select: { name: true } } } }, parentCompany: { select: { id: true, name: true } }, _count: { select: { contacts: (request.enabledModules?.includes("contacts") ?? false) ? { where: { archivedAt: null } } : false, deals: (request.enabledModules?.includes("deals") ?? false) ? { where: { archivedAt: null } } : false } } },
     });
     if (!company) throw new NotFoundException({ code: "not_found", message: "Company not found" });
-    return { data: this.present(company) };
+    return { data: this.present(company, request.enabledModules ?? []) };
   }
 
   @Post(":id/restore")
@@ -316,7 +321,9 @@ export class CompaniesController {
     return raw;
   }
 
-  private present(company: { id: string; name: string; industry: string | null; website: string | null; phone: string | null; email: string | null; logoUrl: string | null; companyType: string | null; description: string | null; employeeCount: number | null; annualRevenue: Prisma.Decimal | null; registrationNumber: string | null; parentCompanyId: string | null; parentCompany?: { id: string; name: string } | null; country: string | null; state: string | null; city: string | null; address: string | null; postalCode: string | null; status: string; leadSource: string | null; tags: string[]; internalNotes: string | null; customFields: Prisma.JsonValue; archivedAt?: Date | null; ownerUserId: string; createdAt: Date; updatedAt: Date; owner: { user: { name: string } }; _count?: { contacts: number; deals: number }; contacts?: Array<{ id: string; name: string; email: string; phone: string | null; title: string | null; companyId: string | null; owner: { user: { name: string } } }>; deals?: Array<{ id: string; name: string; value: Prisma.Decimal; closeDate: Date | null; status: string; owner: { user: { name: string } }; pipeline: { name: string }; stage: { name: string } }> }) {
+  private present(company: { id: string; name: string; industry: string | null; website: string | null; phone: string | null; email: string | null; logoUrl: string | null; companyType: string | null; description: string | null; employeeCount: number | null; annualRevenue: Prisma.Decimal | null; registrationNumber: string | null; parentCompanyId: string | null; parentCompany?: { id: string; name: string } | null; country: string | null; state: string | null; city: string | null; address: string | null; postalCode: string | null; status: string; leadSource: string | null; tags: string[]; internalNotes: string | null; customFields: Prisma.JsonValue; archivedAt?: Date | null; ownerUserId: string; createdAt: Date; updatedAt: Date; owner: { user: { name: string } }; _count?: { contacts: number; deals: number }; contacts?: Array<{ id: string; name: string; email: string; phone: string | null; title: string | null; companyId: string | null; owner: { user: { name: string } } }>; deals?: Array<{ id: string; name: string; value: Prisma.Decimal; closeDate: Date | null; status: string; owner: { user: { name: string } }; pipeline: { name: string }; stage: { name: string } }> }, enabledModules: string[]) {
+    const canViewContacts = enabledModules.includes("contacts");
+    const canViewDeals = enabledModules.includes("deals");
     return {
       id: company.id,
       name: company.name,
@@ -345,10 +352,8 @@ export class CompaniesController {
       owner: company.owner.user.name,
       ownerUserId: company.ownerUserId,
       archivedAt: company.archivedAt?.toISOString() ?? null,
-      contactsCount: company._count?.contacts ?? company.contacts?.length ?? 0,
-      dealsCount: company._count?.deals ?? company.deals?.length ?? 0,
-      contacts: company.contacts?.map((contact) => ({ id: contact.id, name: contact.name, email: contact.email, phone: contact.phone, title: contact.title, companyId: contact.companyId, owner: contact.owner.user.name })),
-      deals: company.deals?.map((deal) => ({ id: deal.id, name: deal.name, value: deal.value.toString(), closeDate: deal.closeDate?.toISOString() ?? null, status: deal.status.toLowerCase(), owner: deal.owner.user.name, pipeline: deal.pipeline, stage: deal.stage })),
+      ...(canViewContacts ? { contactsCount: company._count?.contacts ?? company.contacts?.length ?? 0, contacts: company.contacts?.map((contact) => ({ id: contact.id, name: contact.name, email: contact.email, phone: contact.phone, title: contact.title, companyId: contact.companyId, owner: contact.owner.user.name })) } : {}),
+      ...(canViewDeals ? { dealsCount: company._count?.deals ?? company.deals?.length ?? 0, deals: company.deals?.map((deal) => ({ id: deal.id, name: deal.name, value: deal.value.toString(), closeDate: deal.closeDate?.toISOString() ?? null, status: deal.status.toLowerCase(), owner: deal.owner.user.name, pipeline: deal.pipeline, stage: deal.stage })) } : {}),
       createdAt: company.createdAt.toISOString(),
       updatedAt: company.updatedAt.toISOString(),
     };

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { crmApiFetch } from '../../../lib/api-client';
 import { billingIntervalLabel } from '../../../lib/billing-interval';
 
@@ -231,7 +232,7 @@ export default function WorkspaceBillingSettingsPage() {
       <div><span className="auth-step">CURRENT WORKSPACE PLAN</span><h3 id="settings-billing-current-title">{loading ? 'Loading…' : plan?.name ?? 'No active plan'}</h3></div>
       <strong className="status-pill">{status || 'unknown'}</strong>
       {plan && <p><b>{plan.currency} {plan.monthlyPrice.toLocaleString('en-IN')} / {billingIntervalLabel(plan.billingInterval)}</b>{endsAt && <> · Expires {new Date(endsAt).toLocaleDateString()}</>}</p>}
-      <a className="button button-primary" href="/subscription">Manage subscription</a>
+      <Link className="button button-primary" href="/subscription">Manage subscription</Link>
     </section>
     <section className="subscription-payment-history" aria-labelledby="settings-payment-history-title">
       <header><div><span className="auth-step">WORKSPACE BILLING</span><h2 id="settings-payment-history-title">Purchases &amp; payments</h2><p>Payment records belong to this workspace only.</p></div></header>

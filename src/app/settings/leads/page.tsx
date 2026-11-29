@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { crmApiFetch } from '../../../lib/api-client';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 import styles from '../SettingsPanels.module.css';
 
 type Assignee = { id: string; name: string };
@@ -24,6 +25,7 @@ export default function LeadSettingsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
 
   const load = useCallback(async () => {
     setLoading(true);

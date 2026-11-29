@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { crmApiFetch } from '../../../lib/api-client';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 
 type BillingTab = 'overview' | 'invoices' | 'quotations' | 'payments' | 'products' | 'settings';
 type CustomerType = 'contact' | 'company' | 'custom';
@@ -85,6 +86,13 @@ type BillingInvoice = {
   amountPaid: string;
   balanceDue: string;
   createdAt: string;
+  billingAddress?: string | null;
+  shippingAddress?: string | null;
+  purchaseOrderNumber?: string | null;
+  referenceNumber?: string | null;
+  placeOfSupply?: string | null;
+  notes?: string | null;
+  terms?: string | null;
   items?: Array<{
     id: string;
     itemName: string;
@@ -239,16 +247,19 @@ function printInvoice(invoice: BillingInvoice, settings: BillingSettings | null)
     <td>${money(item.lineTotal, currency, settings?.currencyPrecision ?? 2)}</td></tr>`).join('') ?? '';
   const documentHtml = `<!doctype html><html><head><title>${printValue(invoice.invoiceNumber ?? 'Draft invoice')}</title>
   <style>body{font:14px Arial,sans-serif;color:#20213c;margin:40px auto;max-width:820px}header,.foot{display:flex;justify-content:space-between;gap:24px}h1{font-size:30px;margin:6px 0}h2{font-size:16px;margin:28px 0 8px}p{line-height:1.55}.muted{color:#777991}table{width:100%;border-collapse:collapse;margin:24px 0}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #e8e8f0}th{font-size:11px;color:#686b80}small{display:block;color:#777991;margin-top:3px}.totals{margin-left:auto;width:300px}.totals div{display:flex;justify-content:space-between;padding:6px}.grand{border-top:1px solid #ddd;padding-top:12px!important;font-weight:700;font-size:17px}.notes{white-space:pre-wrap}@media print{body{margin:0 auto}}</style></head><body>
-  <header><div><strong>${printValue(settings?.businessName || 'LeadPilot')}</strong><p class="muted">${printValue(settings?.businessAddress ?? '')}<br>${printValue(settings?.businessEmail ?? '')}</p></div>
+  <header><div><strong>${printValue(settings?.businessName || 'LeadPilot')}</strong><p class="muted">${printValue(settings?.businessAddress ?? '')}<br>${printValue(settings?.businessEmail ?? '')}<br>${printValue(settings?.businessPhone ?? '')}${settings?.gstin ? `<br>GSTIN: ${printValue(settings.gstin)}` : ''}</p></div>
   <div><h1>INVOICE</h1><strong>${printValue(invoice.invoiceNumber ?? 'Draft')}</strong><p class="muted">Issued ${dateLabel(invoice.invoiceDate)}<br>Due ${dateLabel(invoice.dueDate)}</p></div></header>
-  <h2>Bill to</h2><strong>${printValue(invoice.customerName)}</strong><p class="muted">${printValue(invoice.customerEmail ?? '')}<br>${printValue(invoice.customerPhone ?? '')}</p>
+  <h2>Bill to</h2><strong>${printValue(invoice.customerName)}</strong><p class="muted">${printValue(invoice.customerEmail ?? '')}<br>${printValue(invoice.customerPhone ?? '')}<br>${printValue(invoice.billingAddress ?? '')}</p>
+  ${invoice.shippingAddress ? `<h2>Ship to</h2><p class="muted">${printValue(invoice.shippingAddress)}</p>` : ''}
+  ${invoice.purchaseOrderNumber || invoice.referenceNumber || invoice.placeOfSupply ? `<p class="muted">${invoice.purchaseOrderNumber ? `PO: ${printValue(invoice.purchaseOrderNumber)} ` : ''}${invoice.referenceNumber ? `Reference: ${printValue(invoice.referenceNumber)} ` : ''}${invoice.placeOfSupply ? `Place of supply: ${printValue(invoice.placeOfSupply)}` : ''}</p>` : ''}
   <table><thead><tr><th>ITEM</th><th>QUANTITY</th><th>UNIT PRICE</th><th>DISCOUNT</th><th>TAX</th><th>TOTAL</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="totals"><div><span>Subtotal</span><strong>${money(invoice.subtotal, currency, settings?.currencyPrecision ?? 2)}</strong></div>
   <div><span>Discount</span><strong>−${money(invoice.discountAmount, currency, settings?.currencyPrecision ?? 2)}</strong></div>
   <div><span>Tax</span><strong>${money(invoice.taxAmount, currency, settings?.currencyPrecision ?? 2)}</strong></div>
   <div><span>Payments received</span><strong>${money(invoice.amountPaid, currency, settings?.currencyPrecision ?? 2)}</strong></div>
   <div class="grand"><span>Balance due</span><strong>${money(invoice.balanceDue, currency, settings?.currencyPrecision ?? 2)}</strong></div></div>
-  <div class="foot"><p class="notes">${printValue(settings?.defaultTerms ?? '')}</p><p class="muted">Thank you for your business.</p></div>
+  ${invoice.notes ? `<p class="notes"><strong>Notes</strong><br>${printValue(invoice.notes)}</p>` : ''}
+  <div class="foot"><p class="notes">${printValue(invoice.terms || settings?.defaultTerms || '')}</p><p class="muted">Thank you for your business.</p></div>
   </body></html>`;
   const frame = window.document.createElement('iframe');
   frame.title = `Print ${invoice.invoiceNumber ?? 'draft invoice'}`;
@@ -546,6 +557,46 @@ function PaymentDialog({ invoice, close, saved }: { invoice: BillingInvoice; clo
   </div>;
 }
 
+function InlinePaymentForm({ invoice, close, saved }: { invoice: BillingInvoice; close: () => void; saved: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const idempotencyKey = useRef('');
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
+    setBusy(true);
+    setError('');
+    try {
+      await request(`/invoices/${invoice.id}/payments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey.current },
+        body: JSON.stringify({
+          amount: String(values.get('amount') ?? ''),
+          method: String(values.get('method') ?? 'UPI'),
+          paymentDate: new Date(String(values.get('paymentDate') ?? '')).toISOString(),
+          transactionReference: String(values.get('transactionReference') ?? '').trim() || null,
+          notes: String(values.get('notes') ?? '').trim() || null,
+        }),
+      });
+      await saved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not record this payment.');
+    } finally { setBusy(false); }
+  }
+  return <form className="billing-inline-payment-form" onSubmit={(event) => void submit(event)} onChange={() => { if (!busy) idempotencyKey.current = ''; }}>
+    <div className="billing-form-grid">
+      <label>Amount received<input name="amount" type="number" min="0.0001" max={invoice.balanceDue} step="0.0001" required /></label>
+      <label>Payment method<select name="method"><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option><option value="CARD">Credit / debit card</option><option value="CHEQUE">Cheque</option><option value="PAYMENT_GATEWAY">Payment gateway</option><option value="OTHER">Other</option></select></label>
+      <label>Payment date<input name="paymentDate" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></label>
+      <label>Transaction reference<input name="transactionReference" maxLength={120} placeholder="Optional" /></label>
+      <label>Notes<textarea name="notes" rows={2} maxLength={2000} /></label>
+    </div>
+    {error && <p className="billing-inline-error" role="alert">{error}</p>}
+    <footer><button className="button button-secondary" type="button" disabled={busy} onClick={close}>Cancel</button><button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Recording…' : 'Record payment & receipt'}</button></footer>
+  </form>;
+}
+
 function ProductDialog({ close, saved }: { close: () => void; saved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -663,15 +714,59 @@ function SettingsForm({ settings, saved }: { settings: BillingSettings; saved: (
   </form>;
 }
 
-function InvoiceDetails({ invoice, settings, close, refresh }: {
+function InvoicePreview({ invoice, settings }: { invoice: BillingInvoice; settings: BillingSettings | null }) {
+  const currency = invoice.currency || settings?.currency || 'USD';
+  return <article className="billing-invoice-preview" aria-label="Invoice preview">
+    <header className="billing-invoice-preview-header">
+      <div><strong>{settings?.businessName || 'LeadPilot'}</strong>
+        {settings?.businessAddress && <p>{settings.businessAddress}</p>}
+        {settings?.businessEmail && <p>{settings.businessEmail}</p>}
+        {settings?.businessPhone && <p>{settings.businessPhone}</p>}
+        {settings?.gstin && <p>GSTIN: {settings.gstin}</p>}
+      </div>
+      <div className="billing-invoice-preview-meta"><span>INVOICE</span><strong>{invoice.invoiceNumber ?? 'Draft invoice'}</strong>
+        <p>Issued {dateLabel(invoice.invoiceDate)}</p><p>Due {dateLabel(invoice.dueDate)}</p>
+        {invoice.purchaseOrderNumber && <p>PO {invoice.purchaseOrderNumber}</p>}
+      </div>
+    </header>
+    <section className="billing-invoice-preview-customer"><span>Bill to</span><strong>{invoice.customerName}</strong>
+      {invoice.customerEmail && <p>{invoice.customerEmail}</p>}
+      {invoice.customerPhone && <p>{invoice.customerPhone}</p>}
+      {invoice.billingAddress && <p>{invoice.billingAddress}</p>}
+    </section>
+    {invoice.shippingAddress && <section className="billing-invoice-preview-customer"><span>Ship to</span><p>{invoice.shippingAddress}</p></section>}
+    <div className="table-scroll"><table className="billing-invoice-preview-table"><thead><tr><th>ITEM</th><th>QUANTITY</th><th>UNIT PRICE</th><th>DISCOUNT</th><th>TAX</th><th>TOTAL</th></tr></thead><tbody>
+      {invoice.items?.map((item) => <tr key={item.id}><td><strong>{item.itemName}</strong>{item.description && <small>{item.description}</small>}{item.hsnSacCode && <small>HSN/SAC {item.hsnSacCode}</small>}</td><td>{item.quantity} {item.unit}</td><td>{money(item.unitPrice, currency, settings?.currencyPrecision)}</td><td>{money(item.discountAmount, currency, settings?.currencyPrecision)}</td><td>{item.taxRate}%</td><td>{money(item.lineTotal, currency, settings?.currencyPrecision)}</td></tr>)}
+    </tbody></table></div>
+    <dl className="billing-invoice-preview-totals">
+      <div><dt>Subtotal</dt><dd>{money(invoice.subtotal, currency, settings?.currencyPrecision)}</dd></div>
+      <div><dt>Discount</dt><dd>−{money(invoice.discountAmount, currency, settings?.currencyPrecision)}</dd></div>
+      <div><dt>Tax</dt><dd>{money(invoice.taxAmount, currency, settings?.currencyPrecision)}</dd></div>
+      {Number(invoice.additionalCharges) !== 0 && <div><dt>Additional charges</dt><dd>{money(invoice.additionalCharges, currency, settings?.currencyPrecision)}</dd></div>}
+      {Number(invoice.shippingAmount) !== 0 && <div><dt>Shipping</dt><dd>{money(invoice.shippingAmount, currency, settings?.currencyPrecision)}</dd></div>}
+      {Number(invoice.roundOff) !== 0 && <div><dt>Round-off</dt><dd>{money(invoice.roundOff, currency, settings?.currencyPrecision)}</dd></div>}
+      <div className="billing-invoice-preview-grand"><dt>Total</dt><dd>{money(invoice.grandTotal, currency, settings?.currencyPrecision)}</dd></div>
+      <div><dt>Received</dt><dd>{money(invoice.amountPaid, currency, settings?.currencyPrecision)}</dd></div>
+      <div><dt>Balance due</dt><dd>{money(invoice.balanceDue, currency, settings?.currencyPrecision)}</dd></div>
+    </dl>
+    {invoice.notes && <section className="billing-invoice-preview-notes"><strong>Notes</strong><p>{invoice.notes}</p></section>}
+    {(invoice.terms || settings?.defaultTerms) && <section className="billing-invoice-preview-notes"><strong>Terms and conditions</strong><p>{invoice.terms || settings?.defaultTerms}</p></section>}
+    <p className="billing-invoice-preview-thanks">Thank you for your business.</p>
+  </article>;
+}
+
+function InvoiceDetails({ invoice, settings, close, refresh, initialPreview = false }: {
   invoice: BillingInvoice;
   settings: BillingSettings | null;
   close: () => void;
   refresh: () => void;
+  initialPreview?: boolean;
 }) {
   const [current, setCurrent] = useState(invoice);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPreview, setShowPreview] = useState(initialPreview);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
   useEffect(() => {
     let active = true;
     void request<BillingInvoice>(`/invoices/${invoice.id}`)
@@ -690,17 +785,36 @@ function InvoiceDetails({ invoice, settings, close, refresh }: {
       setError(cause instanceof Error ? cause.message : 'Could not update this invoice.');
     } finally { setBusy(false); }
   }
+  async function paymentSaved() {
+    setShowPaymentForm(false);
+    setError('');
+    refresh();
+    try {
+      const result = await request<BillingInvoice>(`/invoices/${invoice.id}`);
+      setCurrent(result.data);
+    } catch {
+      setError('Payment was recorded, but the updated invoice could not be loaded. Close and reopen this invoice to refresh it.');
+    }
+  }
   const canCancel = current.status === 'draft' || (current.status === 'issued' && Number(current.amountPaid) === 0);
   return <div className="dialog-backdrop billing-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) close(); }}>
     <section className="record-dialog billing-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="billing-detail-title">
       <header><div><span className="auth-step">{current.status.toUpperCase()} INVOICE</span><h2 id="billing-detail-title">{current.invoiceNumber ?? 'Draft invoice'}</h2><p>{current.customerName} · Due {dateLabel(current.dueDate)}</p></div><button type="button" aria-label="Close dialog" disabled={busy} onClick={close}>×</button></header>
       <div className="billing-detail-content">
-        <div className="billing-detail-stats"><div><span>Invoice total</span><strong>{money(current.grandTotal, current.currency, settings?.currencyPrecision)}</strong></div><div><span>Received</span><strong>{money(current.amountPaid, current.currency, settings?.currencyPrecision)}</strong></div><div><span>Balance due</span><strong>{money(current.balanceDue, current.currency, settings?.currencyPrecision)}</strong></div></div>
-        <div className="table-scroll"><table className="billing-table"><thead><tr><th>ITEM</th><th>QTY</th><th>UNIT PRICE</th><th>DISCOUNT</th><th>TAX</th><th>TOTAL</th></tr></thead><tbody>{current.items?.map((item) => <tr key={item.id}><td><strong>{item.itemName}</strong>{item.description && <small>{item.description}</small>}</td><td>{item.quantity} {item.unit}</td><td>{money(item.unitPrice, current.currency, settings?.currencyPrecision)}</td><td>{money(item.discountAmount, current.currency, settings?.currencyPrecision)}</td><td>{item.taxRate}%</td><td>{money(item.lineTotal, current.currency, settings?.currencyPrecision)}</td></tr>)}</tbody></table></div>
-        {current.payments?.length ? <div className="billing-payment-history"><strong>Payment history</strong>{current.payments.map((payment) => <div key={payment.id}><span>{payment.paymentNumber} · {payment.method} · {dateLabel(payment.paymentDate)}</span><b>{money(payment.amount, current.currency, settings?.currencyPrecision)} {payment.receipt && <small>Receipt {payment.receipt.receiptNumber}</small>}</b></div>)}</div> : null}
+        {showPreview ? <InvoicePreview invoice={current} settings={settings} /> : <>
+          <div className="billing-detail-stats"><div><span>Invoice total</span><strong>{money(current.grandTotal, current.currency, settings?.currencyPrecision)}</strong></div><div><span>Received</span><strong>{money(current.amountPaid, current.currency, settings?.currencyPrecision)}</strong></div><div><span>Balance due</span><strong>{money(current.balanceDue, current.currency, settings?.currencyPrecision)}</strong></div></div>
+          <div className="table-scroll"><table className="billing-table"><thead><tr><th>ITEM</th><th>QTY</th><th>UNIT PRICE</th><th>DISCOUNT</th><th>TAX</th><th>TOTAL</th></tr></thead><tbody>{current.items?.map((item) => <tr key={item.id}><td><strong>{item.itemName}</strong>{item.description && <small>{item.description}</small>}</td><td>{item.quantity} {item.unit}</td><td>{money(item.unitPrice, current.currency, settings?.currencyPrecision)}</td><td>{money(item.discountAmount, current.currency, settings?.currencyPrecision)}</td><td>{item.taxRate}%</td><td>{money(item.lineTotal, current.currency, settings?.currencyPrecision)}</td></tr>)}</tbody></table></div>
+          {current.payments?.length ? <div className="billing-payment-history"><strong>Payment history</strong>{current.payments.map((payment) => <div key={payment.id}><span>{payment.paymentNumber} · {payment.method} · {dateLabel(payment.paymentDate)}</span><b>{money(payment.amount, current.currency, settings?.currencyPrecision)} {payment.receipt && <small>Receipt {payment.receipt.receiptNumber}</small>}</b></div>)}</div> : null}
+        </>}
+        {!showPreview && showPaymentForm && current.status === 'issued' && Number(current.balanceDue) > 0 && <section className="billing-inline-payment" aria-label="Record invoice payment">
+          <div><span className="auth-step">RECEIPT IS CREATED AUTOMATICALLY</span><h3>Record a payment</h3><p>{current.invoiceNumber ?? 'Invoice'} · Balance {money(current.balanceDue, current.currency, settings?.currencyPrecision)}</p></div>
+          <InlinePaymentForm invoice={current} close={() => setShowPaymentForm(false)} saved={paymentSaved} />
+        </section>}
         {error && <p className="billing-inline-error" role="alert">{error}</p>}
       </div>
       <footer>
+        <button className="button button-secondary" type="button" onClick={() => setShowPreview((visible) => !visible)}>{showPreview ? 'Back to details' : 'Preview invoice'}</button>
+        {current.status === 'issued' && Number(current.balanceDue) > 0 && <button className="button button-primary" type="button" aria-expanded={showPaymentForm} onClick={() => { setShowPreview(false); setShowPaymentForm((visible) => !visible); }}>{showPaymentForm ? 'Hide payment form' : 'Add payment'}</button>}
         <button className="button button-secondary" type="button" onClick={() => printInvoice(current, settings)}>Print / save PDF</button>
         {current.customerEmail && <a className="button button-secondary" href={`mailto:${encodeURIComponent(current.customerEmail)}?subject=${encodeURIComponent(`Invoice ${current.invoiceNumber ?? ''}`)}`}>Email</a>}
         {current.status === 'draft' && <button className="button button-primary" type="button" disabled={busy} onClick={() => void action(`/invoices/${current.id}/issue`)}>Issue invoice</button>}
@@ -735,10 +849,12 @@ export default function BillingManager() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [dialog, setDialog] = useState<'invoice' | 'quotation' | 'product' | null>(null);
   const [invoicePrefill, setInvoicePrefill] = useState<InvoicePrefill | null>(null);
   const [paymentInvoice, setPaymentInvoice] = useState<BillingInvoice | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<BillingInvoice | null>(null);
+  const [invoicePreview, setInvoicePreview] = useState(false);
   const [showReceipts, setShowReceipts] = useState(false);
   const [productQuery, setProductQuery] = useState('');
 
@@ -767,6 +883,7 @@ export default function BillingManager() {
 
   useEffect(() => {
     const clearWorkspaceData = () => {
+      setSelectedInvoice(null); setInvoicePreview(false); setPaymentInvoice(null); setDialog(null);
       setDashboard(null); setSettings(null); setProducts([]); setContacts([]); setCompanies([]);
       setInvoices([]); setQuotations([]); setPayments([]); setReceipts([]);
       setInvoicePage(1); setQuotePage(1); setNotice(''); setError(''); setLoading(true);
@@ -842,7 +959,7 @@ export default function BillingManager() {
   ], [dashboard]);
 
   function saved(message: string) {
-    setDialog(null); setInvoicePrefill(null); setPaymentInvoice(null); setSelectedInvoice(null);
+    setDialog(null); setInvoicePrefill(null); setPaymentInvoice(null); setSelectedInvoice(null); setInvoicePreview(false);
     setNotice(message);
     setRefresh((value) => value + 1);
   }
@@ -931,13 +1048,13 @@ export default function BillingManager() {
         </section>
       </div>
       <section className="panel billing-recent-panel"><div className="billing-section-heading"><div><span className="auth-step">RECENT ACTIVITY</span><h2>Latest invoices</h2></div><button className="billing-text-link" type="button" onClick={() => setTab('invoices')}>View all →</button></div>
-        {dashboard.recentInvoices.length ? <div className="table-scroll"><table className="billing-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>STATUS</th><th>TOTAL</th></tr></thead><tbody>{dashboard.recentInvoices.map((invoice) => <tr key={invoice.id} onClick={() => setSelectedInvoice(invoice)}><td><strong>{invoice.invoiceNumber ?? 'Draft'}</strong></td><td>{invoice.customerName}</td><td>{dateLabel(invoice.invoiceDate)}</td><td><span className={`billing-status-badge billing-status-${invoice.isOverdue ? 'overdue' : invoice.paymentStatus}`}>{invoice.isOverdue ? 'Overdue' : invoice.paymentStatus.replace('_', ' ')}</span></td><td>{money(invoice.grandTotal, invoice.currency, settings?.currencyPrecision)}</td></tr>)}</tbody></table></div> : <div className="billing-empty"><span>▤</span><strong>No invoices yet</strong><p>Create your first invoice to see financial activity here.</p><button className="button button-primary" type="button" onClick={openInvoiceDialog}>Create invoice</button></div>}
+        {dashboard.recentInvoices.length ? <div className="table-scroll"><table className="billing-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>STATUS</th><th>TOTAL</th></tr></thead><tbody>{dashboard.recentInvoices.map((invoice) => <tr key={invoice.id} onClick={() => { setInvoicePreview(false); setSelectedInvoice(invoice); }}><td><strong>{invoice.invoiceNumber ?? 'Draft'}</strong></td><td>{invoice.customerName}</td><td>{dateLabel(invoice.invoiceDate)}</td><td><span className={`billing-status-badge billing-status-${invoice.isOverdue ? 'overdue' : invoice.paymentStatus}`}>{invoice.isOverdue ? 'Overdue' : invoice.paymentStatus.replace('_', ' ')}</span></td><td>{money(invoice.grandTotal, invoice.currency, settings?.currencyPrecision)}</td></tr>)}</tbody></table></div> : <div className="billing-empty"><span>▤</span><strong>No invoices yet</strong><p>Create your first invoice to see financial activity here.</p><button className="button button-primary" type="button" onClick={openInvoiceDialog}>Create invoice</button></div>}
       </section>
     </div>}
 
     {tab === 'invoices' && <section className="panel billing-list-panel">
       <div className="billing-list-toolbar"><div><span className="auth-step">WORKSPACE RECORDS</span><h2>Invoices <small>{invoiceTotal}</small></h2></div><div className="billing-list-filters"><label className="module-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setInvoicePage(1); }} placeholder="Search invoice or customer…" aria-label="Search invoices" /></label><select aria-label="Filter invoices" value={invoiceStatus} onChange={(event) => { setInvoiceStatus(event.target.value); setInvoicePage(1); }}><option value="ALL">All invoices</option><option value="DRAFT">Draft</option><option value="ISSUED">Issued</option><option value="PAID">Paid</option><option value="PARTIALLY_PAID">Partially paid</option><option value="UNPAID">Unpaid</option><option value="OVERDUE">Overdue</option><option value="CANCELLED">Cancelled</option></select></div></div>
-      {invoices.length ? <div className="table-scroll"><table className="billing-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE / DUE</th><th>TOTAL</th><th>PAID</th><th>BALANCE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{invoices.map((invoice) => <tr key={invoice.id}><td><button className="billing-record-link" type="button" onClick={() => setSelectedInvoice(invoice)}>{invoice.invoiceNumber ?? 'Draft'}</button></td><td>{invoice.customerName}</td><td>{dateLabel(invoice.invoiceDate)}<small>Due {dateLabel(invoice.dueDate)}</small></td><td>{money(invoice.grandTotal, invoice.currency, settings?.currencyPrecision)}</td><td>{money(invoice.amountPaid, invoice.currency, settings?.currencyPrecision)}</td><td>{money(invoice.balanceDue, invoice.currency, settings?.currencyPrecision)}</td><td><span className={`billing-status-badge billing-status-${invoice.isOverdue ? 'overdue' : invoice.status === 'cancelled' ? 'cancelled' : invoice.paymentStatus}`}>{invoice.isOverdue ? 'Overdue' : invoice.status === 'draft' ? 'Draft' : invoice.paymentStatus.replace('_', ' ')}</span></td><td><div className="billing-row-actions"><button type="button" onClick={() => setSelectedInvoice(invoice)}>View</button>{invoice.status === 'draft' && <button type="button" onClick={() => void issueInvoice(invoice)}>Issue</button>}{invoice.status === 'issued' && Number(invoice.balanceDue) > 0 && <button type="button" onClick={() => setPaymentInvoice(invoice)}>Payment</button>}</div></td></tr>)}</tbody></table></div> : !loading && <div className="billing-empty"><span>▤</span><strong>{query ? 'No matching invoices' : 'No invoices in this view'}</strong><p>Try changing the status filter or create an invoice.</p>{!query && <button className="button button-primary" type="button" onClick={openInvoiceDialog}>Create invoice</button>}</div>}
+      {invoices.length ? <div className="table-scroll"><table className="billing-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE / DUE</th><th>TOTAL</th><th>PAID</th><th>BALANCE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{invoices.map((invoice) => <tr key={invoice.id}><td><button className="billing-record-link" type="button" onClick={() => { setInvoicePreview(false); setSelectedInvoice(invoice); }}>{invoice.invoiceNumber ?? 'Draft'}</button></td><td>{invoice.customerName}</td><td>{dateLabel(invoice.invoiceDate)}<small>Due {dateLabel(invoice.dueDate)}</small></td><td>{money(invoice.grandTotal, invoice.currency, settings?.currencyPrecision)}</td><td>{money(invoice.amountPaid, invoice.currency, settings?.currencyPrecision)}</td><td>{money(invoice.balanceDue, invoice.currency, settings?.currencyPrecision)}</td><td><span className={`billing-status-badge billing-status-${invoice.isOverdue ? 'overdue' : invoice.status === 'cancelled' ? 'cancelled' : invoice.paymentStatus}`}>{invoice.isOverdue ? 'Overdue' : invoice.status === 'draft' ? 'Draft' : invoice.paymentStatus.replace('_', ' ')}</span></td><td><div className="billing-row-actions"><button type="button" onClick={() => { setInvoicePreview(false); setSelectedInvoice(invoice); }}>View</button><button type="button" onClick={() => { setInvoicePreview(true); setSelectedInvoice(invoice); }}>Preview</button>{invoice.status === 'draft' && <button type="button" onClick={() => void issueInvoice(invoice)}>Issue</button>}{invoice.status === 'issued' && Number(invoice.balanceDue) > 0 && <button type="button" onClick={() => setPaymentInvoice(invoice)}>Payment</button>}</div></td></tr>)}</tbody></table></div> : !loading && <div className="billing-empty"><span>▤</span><strong>{query ? 'No matching invoices' : 'No invoices in this view'}</strong><p>Try changing the status filter or create an invoice.</p>{!query && <button className="button button-primary" type="button" onClick={openInvoiceDialog}>Create invoice</button>}</div>}
       <div className="module-table-footer"><span>Showing {invoices.length} of {invoiceTotal} invoices</span><div className="table-pagination"><button type="button" disabled={invoicePage <= 1 || loading} onClick={() => setInvoicePage((page) => page - 1)}>Previous</button><span>Page {invoicePage} of {Math.max(1, invoicePages)}</span><button type="button" disabled={invoicePage >= invoicePages || loading} onClick={() => setInvoicePage((page) => page + 1)}>Next</button></div></div>
     </section>}
 
@@ -971,6 +1088,6 @@ export default function BillingManager() {
     /> : null}
     {dialog === 'product' && <ProductDialog close={() => setDialog(null)} saved={() => saved('Product saved to this workspace.')} />}
     {paymentInvoice && <PaymentDialog invoice={paymentInvoice} close={() => setPaymentInvoice(null)} saved={() => saved('Payment recorded and receipt generated.')} />}
-    {selectedInvoice && <InvoiceDetails invoice={selectedInvoice} settings={settings} close={() => setSelectedInvoice(null)} refresh={() => setRefresh((value) => value + 1)} />}
+    {selectedInvoice && <InvoiceDetails key={selectedInvoice.id} invoice={selectedInvoice} settings={settings} initialPreview={invoicePreview} close={() => { setSelectedInvoice(null); setInvoicePreview(false); }} refresh={() => setRefresh((value) => value + 1)} />}
   </section>;
 }

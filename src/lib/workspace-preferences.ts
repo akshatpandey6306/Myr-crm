@@ -27,3 +27,8 @@ export function writeWorkspacePreference(preference: string, value: string) {
     // Keep the in-memory preference when browser storage is unavailable.
   }
 }
+
+export function announceWorkspacePreferenceChange(preference: string, value: string) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('myr:workspace-preference', { detail: { preference, value } }));
+}

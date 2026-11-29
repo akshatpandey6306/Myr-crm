@@ -44,7 +44,8 @@ async function bootstrap() {
     { path: "internal/v1/provisioning/:requestId", method: RequestMethod.GET },
     { path: "internal/v1/provisioning/:requestId/activation-email/retry", method: RequestMethod.POST },
   ] });
-  await app.listen(Number(process.env.API_PORT ?? process.env.PORT ?? 4000), process.env.API_HOST?.trim() || "0.0.0.0");
+  const defaultHost = process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1";
+  await app.listen(Number(process.env.API_PORT ?? process.env.PORT ?? 4000), process.env.API_HOST?.trim() || defaultHost);
 }
 
 void bootstrap();

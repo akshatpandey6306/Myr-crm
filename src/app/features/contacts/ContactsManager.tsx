@@ -2,6 +2,8 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { createWorkspaceDialogPortal } from '../../components/WorkspaceDialogPortal';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 import { crmApiFetch } from '../../../lib/api-client';
 import ContactCsvImport from './ContactCsvImport';
 
@@ -52,6 +54,7 @@ export default function ContactsManager() {
   const [notice, setNotice] = useState('');
   const [dialogContact, setDialogContact] = useState<Contact | null | undefined>(undefined);
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [showImport, setShowImport] = useState(false);
 
   useEffect(() => {
@@ -135,6 +138,6 @@ export default function ContactsManager() {
       {!loading && contacts.map((contact) => <tr key={contact.id}><td className="lead-name-cell"><span className="module-record-mark contact-record-mark">{contact.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')}</span><span className="contact-name-stack"><strong>{contact.name}</strong><small>{contact.title || 'Contact'}</small></span></td><td>{contact.company || '—'}</td><td><a className="contact-email" href={`mailto:${contact.email}`}>{contact.email}</a></td><td>{contact.phone || '—'}</td><td><span className="avatar avatar-owner">{contact.owner.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')}</span>{contact.owner}</td><td><div className="lead-row-actions"><button type="button" onClick={() => setDialogContact(contact)} aria-label={`Edit ${contact.name}`}>Edit</button><button type="button" onClick={() => void archive(contact)} aria-label={`Archive ${contact.name}`}>Archive</button></div></td></tr>)}
       {!loading && !error && !contacts.length && <tr><td colSpan={6}><div className="leads-empty"><span className="leads-empty-icon">◎</span><strong>{query ? 'No matching contacts' : 'No contacts yet'}</strong><p>{query ? 'Try a different name, company, email, or phone.' : 'Add your first contact to build your relationship directory.'}</p>{!query && <button className="button button-primary" type="button" onClick={() => setDialogContact(null)}>Add a contact</button>}</div></td></tr>}
     </tbody></table></div><div className="module-table-footer"><span>{loading ? 'Loading contacts' : `Showing ${contacts.length} of ${pageInfo.total} contacts`}</span><div className="table-pagination"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button><span>Page {page} of {Math.max(1, pageInfo.totalPages)}</span><button type="button" disabled={pageInfo.totalPages === 0 || page >= pageInfo.totalPages || loading} onClick={() => setPage((value) => value + 1)}>Next</button></div></div></section>
-    {dialogContact !== undefined && <ContactDialog contact={dialogContact} close={() => setDialogContact(undefined)} saved={saved} />}
+    {dialogContact !== undefined && createWorkspaceDialogPortal(<ContactDialog contact={dialogContact} close={() => setDialogContact(undefined)} saved={saved} />)}
   </section>;
 }

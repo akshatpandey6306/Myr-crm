@@ -30,7 +30,7 @@
 .metric,
 .reportPanel {
   min-width: 0;
-  border: 1px solid #e3e7e5;
+  border: 1px solid var(--line, #e3e7e5);
   border-radius: 6px;
   background: #fff;
 }
@@ -42,29 +42,39 @@
 }
 
 .metric > span {
-  color: #64716d;
+  color: var(--crm-muted, #64716d);
   font-size: 12px;
   font-weight: 600;
 }
 
 .metric strong {
   overflow: hidden;
-  color: #17231f;
+  color: var(--crm-ink, #17231f);
   font-size: 24px;
   line-height: 1.1;
   text-overflow: ellipsis;
 }
 
 .metric small {
-  color: #75817d;
+  color: var(--crm-muted, #75817d);
   font-size: 11px;
 }
 
 .reportGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
   gap: 14px;
 }
+
+.moduleHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.moduleHeading p { margin: 0 0 5px; color: var(--green, var(--green, #25866b)); font-size: 10px; font-weight: 700; }
+.moduleHeading h2 { margin: 0; color: var(--crm-ink, var(--crm-ink, #17231f)); font-size: 20px; }
+.moduleHeading > span { color: var(--crm-muted, #78837f); font-size: 10px; font-weight: 700; }
+.reportPicker { display: flex; align-items: end; gap: 14px; border: 1px solid var(--line, var(--line, #e3e7e5)); border-radius: 12px; background: var(--surface, #fff); padding: 14px; }
+.reportPicker label { display: grid; gap: 6px; width: min(360px, 100%); color: var(--crm-muted, var(--crm-muted, #64716d)); font-size: 11px; font-weight: 650; }
+.reportPicker select { width: 100%; min-height: 40px; border: 1px solid var(--line, var(--line, #e3e7e5)); border-radius: 8px; background: var(--surface, #fff); padding: 0 12px; color: var(--crm-ink, var(--crm-ink, #17231f)); font: inherit; }
+.selectedReport { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.selectedReport > span { color: var(--crm-muted, var(--crm-muted, #64716d)); font-size: 12px; white-space: nowrap; }
 
 .reportPanel {
   padding: 18px;
@@ -81,19 +91,19 @@
 
 .panelHeading p {
   margin: 0 0 5px;
-  color: #25866b;
+  color: var(--green, #25866b);
   font-size: 10px;
   font-weight: 700;
 }
 
 .panelHeading h2 {
   margin: 0;
-  color: #17231f;
+  color: var(--crm-ink, #17231f);
   font-size: 17px;
 }
 
 .panelHeading > span {
-  color: #78837f;
+  color: var(--crm-muted, #78837f);
   font-size: 10px;
   font-weight: 700;
 }
@@ -115,12 +125,12 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: #46534e;
+  color: var(--crm-muted, #46534e);
   font-size: 12px;
 }
 
 .rowLabel strong {
-  color: #18251f;
+  color: var(--crm-ink, #18251f);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -129,7 +139,7 @@
   height: 7px;
   overflow: hidden;
   border-radius: 4px;
-  background: #edf2ef;
+  background: var(--green-pale, #edf2ef);
 }
 
 .track > span {
@@ -137,26 +147,26 @@
   height: 100%;
   min-width: 2px;
   border-radius: inherit;
-  background: #278b6a;
+  background: var(--green, #278b6a);
 }
 
 .reportPanel:nth-child(2) .track > span {
-  background: #cf794f;
+  background: color-mix(in srgb, var(--green) 68%, var(--crm-ink));
 }
 
 .reportPanel:nth-child(3) .track > span {
-  background: #427cb8;
+  background: color-mix(in srgb, var(--green) 42%, var(--crm-ink));
 }
 
 .empty {
   margin: 20px 0 4px;
-  color: #75817d;
+  color: var(--crm-muted, #75817d);
   font-size: 13px;
 }
 
 .timestamp {
   margin: -8px 0 0;
-  color: #75817d;
+  color: var(--crm-muted, #75817d);
   font-size: 11px;
   text-align: right;
 }
@@ -180,12 +190,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .reportGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .reportGrid { grid-template-columns: minmax(0, 1fr); }
+  .reportPicker { align-items: stretch; flex-direction: column; }
+  .reportPicker label { width: 100%; }
+  .selectedReport { justify-content: space-between; margin-left: 0; }
 }
 
 @media (max-width: 420px) {
+  .selectedReport { align-items: stretch; flex-direction: column; }
+  .selectedReport .button { width: 100%; justify-content: center; }
   .metricGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;

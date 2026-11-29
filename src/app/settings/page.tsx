@@ -1,8 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useContext } from 'react';
-import { SettingsTeamAccessContext } from './layout';
 
 const sections = [
   { title: 'General', description: 'Workspace name, currency, time zone, and week start.', href: '/settings/general' },
@@ -16,15 +14,13 @@ const sections = [
 ];
 
 export default function SettingsPage() {
-  const { canManageTeam } = useContext(SettingsTeamAccessContext);
-
   return (
     <main className="settings-route-content">
       <p className="welcome-copy">
-        {canManageTeam ? 'Manage workspace preferences, lead configuration, and team access.' : 'Manage workspace preferences and lead configuration.'}
+        Manage workspace preferences, lead configuration, team access, security, and billing.
       </p>
       <div className="settings-route-grid">
-        {sections.filter((section) => canManageTeam || !['/settings/roles', '/settings/users', '/settings/workspace', '/settings/billing', '/subscription'].includes(section.href)).map((section) => (
+        {sections.map((section) => (
           <Link className="settings-route-card" href={section.href} key={section.href}>
             <h2>{section.title}</h2>
             <p>{section.description}</p>

@@ -8,6 +8,7 @@ import {
 } from "./activity-api";
 import type { RelatedRecordOption, RelatedRecordType } from "./activity-api";
 import { crmApiFetch } from "../../lib/api-client";
+import { useWorkspaceAutoRefresh } from "../components/WorkspaceAutoRefresh";
 import NightingaleChart from "../components/NightingaleChart";
 import type { DistributionDatum } from "../components/chart-types";
 
@@ -177,6 +178,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [relatedOptions, setRelatedOptions] = useState<RelatedRecordOption[]>([]);
   const [relatedOptionsError, setRelatedOptionsError] = useState("");
   const [createRelatedType, setCreateRelatedType] = useState<RelatedRecordType | "">("");

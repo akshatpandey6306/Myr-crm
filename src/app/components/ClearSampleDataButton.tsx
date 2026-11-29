@@ -31,7 +31,7 @@ export default function ClearSampleDataButton() {
           } catch { /* Ignore invalid cached workspace data. */ }
           const organizations = userPayload.organizations as { id?: unknown; role?: unknown }[];
           const selectedOrganization = organizations.find((organization) => organization.id === selectedId) ?? organizations[0];
-          if (selectedOrganization?.role !== 'owner' && selectedOrganization?.role !== 'admin') return;
+          if (selectedOrganization?.role !== 'owner') return;
 
           // Keep the admin control available even if the sample-status endpoint
           // is temporarily unavailable. The clear endpoint is independently
@@ -44,6 +44,10 @@ export default function ClearSampleDataButton() {
           if (!statusPayload || typeof statusPayload !== 'object' || !('data' in statusPayload)) return;
           const data = (statusPayload as { data?: unknown }).data;
           if (data && typeof data === 'object' && 'loaded' in data && !activeController.signal.aborted) {
+            if ('cleared' in data && data.cleared === true) {
+              setVisible(false);
+              return;
+            }
             setVisible(true);
             setSamplesLoaded(data.loaded === true);
             if (data.loaded === true) window.dispatchEvent(new Event('myr:demo-data-changed'));
@@ -69,6 +73,7 @@ export default function ClearSampleDataButton() {
       const response = await crmApiFetch('/demo-data/clear', { method: 'DELETE' });
       if (!response.ok) throw new Error('Could not clear sample data. Please try again.');
       setSamplesLoaded(false);
+      setVisible(false);
       window.dispatchEvent(new Event('myr:demo-data-changed'));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not clear sample data. Please try again.');

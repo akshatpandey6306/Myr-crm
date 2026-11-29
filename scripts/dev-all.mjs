@@ -101,8 +101,17 @@ const states = new Map(services.map((service) => [service.name, {
 
 let stopping = false;
 
-function launch(state) {
+async function launch(state) {
   if (stopping) return;
+
+  // Reuse a healthy service before clearing the port. Killing a process just
+  // because it owns the expected port can interrupt an API request in flight
+  // and leave Next.js reporting ECONNRESET/socket hang up.
+  if (await isExistingCrmService(state)) {
+    console.log(`[${state.name}] an existing CRM service is responding on required port ${state.port}; reusing it.`);
+    state.existingServer = true;
+    return;
+  }
 
   clearPortOwners(state.port);
   const npmCli = process.env.npm_execpath;

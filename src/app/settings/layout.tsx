@@ -71,7 +71,9 @@ export default function SettingsLayout({ children }: Readonly<{ children: React.
     };
   }, [roleRefresh]);
 
-  const teamSettingsPath = pathname === '/settings/users' || pathname === '/settings/roles' || pathname === '/settings/workspace' || pathname === '/settings/billing';
+  const teamSettingsPath = pathname === '/settings/users' || pathname === '/settings/roles' || pathname === '/settings/workspace' || pathname === '/settings/billing' || pathname === '/subscription';
+  const privilegedSettings = new Set(['/settings/roles', '/settings/users', '/settings/workspace', '/settings/billing', '/subscription']);
+  const visibleSettingsSections = settingsSections.filter((section) => !privilegedSettings.has(section.href) || canManageTeam);
   useEffect(() => {
     if (!roleLoading && !roleError && !canManageTeam && teamSettingsPath) router.replace('/settings');
   }, [canManageTeam, roleError, roleLoading, router, teamSettingsPath]);
@@ -89,7 +91,7 @@ export default function SettingsLayout({ children }: Readonly<{ children: React.
               <Link className="settings-back-to-crm" href="/">Back to CRM</Link>
             </div>
             <nav aria-label="Settings sections">
-              {settingsSections.filter((section) => (section.href !== '/subscription' || canManageTeam) && (canManageTeam || !['/settings/users', '/settings/roles', '/settings/workspace', '/settings/billing'].includes(section.href))).map((section) => (
+              {visibleSettingsSections.map((section) => (
                 <Link key={section.href} href={section.href}>{section.label}</Link>
               ))}
             </nav>

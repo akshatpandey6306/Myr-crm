@@ -19,6 +19,19 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('subscription expiry', () => {
+  it('keeps CRM pages visible while the subscription check is pending', async () => {
+    let finishRequest!: (response: Response) => void;
+    apiFetchMock.mockReturnValue(new Promise((resolve) => { finishRequest = resolve; }));
+    render(<WorkspaceAccessGate><div>CRM is ready</div></WorkspaceAccessGate>);
+    expect(screen.getByText('CRM is ready')).toBeInTheDocument();
+    finishRequest(jsonResponse({ data: {
+      organization: { id: 'org-a', name: 'Acme', status: 'active' },
+      subscription: { planCode: 'growth', status: 'active', endsAt: new Date(Date.now() + 86_400_000).toISOString() },
+      plans: [],
+    } }));
+    await screen.findByText('CRM is ready');
+  });
+
   it('counts down the final ten days using the expiry timestamp', () => {
     const now = Date.parse('2026-11-15T12:00:00.000Z');
 

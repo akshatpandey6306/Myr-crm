@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import RadarStageChart from '../../components/RadarStageChart';
 import { crmApiFetch } from '../../../lib/api-client';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
+import { formatConvertedWorkspaceCurrency, useWorkspaceCurrency, useWorkspaceExchangeRate } from '../../../lib/use-workspace-currency';
 
 type Stage = { id: string; name: string; position: number };
 type Pipeline = { id: string; name: string; isDefault: boolean; stages: Stage[] };
@@ -29,10 +31,6 @@ function responsePayload(response: Response) {
     throw new Error(`The CRM API returned ${detail}. Check that the API server is running and API_PROXY_URL points to it.`);
   }
   return response.json();
-}
-
-function currency(value: string) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value) || 0);
 }
 
 function DealDialog({ deal, pipelines, companies, close, saved }: { deal: Deal | null; pipelines: Pipeline[]; companies: CompanyOption[]; close: () => void; saved: () => void }) {
@@ -73,6 +71,9 @@ function DealDialog({ deal, pipelines, companies, close, saved }: { deal: Deal |
 }
 
 export default function DealsManager() {
+  const workspaceCurrency = useWorkspaceCurrency();
+  const exchangeRate = useWorkspaceExchangeRate(workspaceCurrency);
+  const currency = (value: string | number) => formatConvertedWorkspaceCurrency(value, workspaceCurrency, exchangeRate);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
@@ -87,6 +88,7 @@ export default function DealsManager() {
   const [notice, setNotice] = useState('');
   const [dialogDeal, setDialogDeal] = useState<Deal | null | undefined>(undefined);
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [stageFormOpen, setStageFormOpen] = useState(false);
   const [stageName, setStageName] = useState('');
   const [pipelineFormOpen, setPipelineFormOpen] = useState(false);

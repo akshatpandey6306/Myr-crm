@@ -4,11 +4,6 @@ import { HttpRequest } from "../common/http.types.js";
 import { IS_PUBLIC_KEY, SKIP_ORG_CONTEXT_KEY } from "./public.decorator.js";
 import { effectiveSubscriptionStatus } from "../billing/subscription-status.js";
 
-const allCrmModules = [
-  "leads", "contacts", "companies", "deals", "activities", "vendors", "billing-invoicing", "team",
-  "automation", "email", "reports", "audit-logs", "settings",
-];
-
 @Injectable()
 export class OrgGuard implements CanActivate {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
@@ -41,7 +36,9 @@ export class OrgGuard implements CanActivate {
             status: true,
             subscriptionStatus: true,
             subscriptionEndsAt: true,
+            subscriptionPlan: true,
             enabledModules: true,
+            subscriptionPlanOverrides: { select: { planCode: true, modules: true, isActive: true } },
           },
         },
       },
@@ -60,7 +57,13 @@ export class OrgGuard implements CanActivate {
     }
     request.orgId = membership.organizationId;
     request.organizationRole = membership.role.toLowerCase() as HttpRequest["organizationRole"];
-    const workspaceModules = membership.organization.enabledModules ?? allCrmModules;
+    const basePlan = subscription.subscriptionPlan
+      ? await this.prisma.subscriptionPlan.findUnique({ where: { code: subscription.subscriptionPlan }, select: { modules: true } })
+      : null;
+    const planOverride = subscription.subscriptionPlanOverrides?.find((override) => override.planCode === subscription.subscriptionPlan && override.isActive);
+    const workspaceModules = subscription.subscriptionPlan == null
+      ? subscription.enabledModules ?? membership.enabledModules ?? []
+      : planOverride?.modules ?? basePlan?.modules ?? [];
     request.workspaceEnabledModules = workspaceModules;
     const isAdministrator = membership.role === "OWNER" || membership.role === "ADMIN";
     const enabledModules = isAdministrator

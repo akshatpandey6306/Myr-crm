@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { crmApiFetch } from "../../../lib/api-client";
+import { useWorkspaceAutoRefresh } from "../../components/WorkspaceAutoRefresh";
 
 type ContactOption = { id: string; name: string; email: string };
 type EmailMessage = {
@@ -47,6 +48,7 @@ export default function EmailsManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
 
   useEffect(() => {
     let cancelled = false;

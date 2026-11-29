@@ -1,6 +1,9 @@
 'use client';
 
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { createWorkspaceDialogPortal } from '../../components/WorkspaceDialogPortal';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 import Link from 'next/link';
 import { crmApiFetch } from '../../../lib/api-client';
 import { downloadCsv } from '../../../lib/csv';
@@ -103,6 +106,7 @@ type LeadConversionOptions = { companies: { id: string; name: string }[]; contac
 type LeadDetail = Lead & { phone: string; email: string; state: string; city: string; address: string; staffCount: number | null; productRequirement: string; demoType: string; demoAt: string | null; remarks: string; followUpAt: string | null; conversion: LeadConversion | null; calls: { id: string; callStatus: string; durationSeconds: number | null; customerResponse: string | null; nextAction: string | null; followUpAt: string | null; calledAt: string; loggedBy: string }[]; activities: LeadActivity[] };
 function dateTimeInput(value: string | null) { if (!value) return ''; const date = new Date(value); return Number.isNaN(date.valueOf()) ? '' : new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
 function LeadDetailDialog({ lead, assignees, canAssign, onClose, onSaved, onArchive }: { lead: Lead; assignees: LeadAssignee[]; canAssign: boolean; onClose: () => void; onSaved: () => void; onArchive: () => void }) {
+  const [portalReady, setPortalReady] = useState(false);
   const [detail, setDetail] = useState<LeadDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -112,6 +116,7 @@ function LeadDetailDialog({ lead, assignees, canAssign, onClose, onSaved, onArch
   const [conversionOpen, setConversionOpen] = useState(false);
   const [conversionBusy, setConversionBusy] = useState(false);
   const [conversionQuery, setConversionQuery] = useState('');
+  useEffect(() => setPortalReady(true), []);
   useEffect(() => { let active = true; void crmApiFetch(`/leads/${lead.id}`).then(async (response) => { const payload = await response.json(); if (!response.ok) throw new Error(errorMessage(payload)); if (active) setDetail(payload.data as LeadDetail); }).catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load lead details.'); }); return () => { active = false; }; }, [lead.id]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!detail) return; const form = new FormData(event.currentTarget); setBusy(true); setError(''); setMessage('');
@@ -194,7 +199,8 @@ function LeadDetailDialog({ lead, assignees, canAssign, onClose, onSaved, onArch
       setError('Could not start an invoice from this lead. Please allow session storage and try again.');
     }
   }
-  return <div className="dialog-backdrop lead-detail-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}><section className="lead-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="lead-detail-title"><header className="lead-detail-heading"><div><span className="auth-step">LEAD #{lead.id.slice(0, 8)}</span><h2 id="lead-detail-title">{detail?.company ?? lead.company}</h2><p>{detail?.name ?? lead.name}</p></div><button type="button" aria-label="Close lead details" onClick={onClose}>×</button></header>{!detail ? <p className="lead-detail-loading">{error || 'Loading lead details…'}</p> : <form onSubmit={save}><div className="lead-detail-fields">
+  if (!portalReady) return null;
+  return createPortal(<div className="dialog-backdrop lead-detail-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}><section className="lead-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="lead-detail-title"><header className="lead-detail-heading"><div><span className="auth-step">LEAD #{lead.id.slice(0, 8)}</span><h2 id="lead-detail-title">{detail?.company ?? lead.company}</h2><p>{detail?.name ?? lead.name}</p></div><button type="button" aria-label="Close lead details" onClick={onClose}>×</button></header>{!detail ? <p className="lead-detail-loading">{error || 'Loading lead details…'}</p> : <form onSubmit={save}><div className="lead-detail-fields">
     <label>Company Name<input name="company" defaultValue={detail.company} /></label><label>Client Name<input name="name" defaultValue={detail.name} required /></label><label>Mobile Number<input name="phone" defaultValue={detail.phone} type="tel" /></label><label>Email<input name="email" defaultValue={detail.email} type="email" /></label>
     <label>State<input name="state" defaultValue={detail.state} /></label><label>City<input name="city" defaultValue={detail.city} /></label><label>Address<textarea name="address" defaultValue={detail.address} /></label><label>Staff Count<input name="staffCount" type="number" min="0" defaultValue={detail.staffCount ?? ''} /></label>
     <label>Product Requirement<textarea name="productRequirement" defaultValue={detail.productRequirement} /></label><label>Demo Type<input name="demoType" defaultValue={detail.demoType} /></label><label>Demo Date &amp; Time<input name="demoAt" type="datetime-local" defaultValue={dateTimeInput(detail.demoAt)} /></label><LeadStatusField value={detail.status} onChange={(status) => setDetail((current) => current ? { ...current, status } : current)} />
@@ -202,11 +208,12 @@ function LeadDetailDialog({ lead, assignees, canAssign, onClose, onSaved, onArch
   </div><div className="lead-detail-actions"><button className="button button-primary" type="submit" disabled={busy}>Save Changes</button>{!detail.conversion && <button className="button button-secondary" type="button" onClick={() => void openConversion()} disabled={conversionBusy}>{conversionBusy ? 'Loading…' : 'Convert lead'}</button>}<button className="button button-secondary" type="button" onClick={createInvoice} disabled={busy}>Create invoice</button><a className="button button-secondary" href={detail.phone ? `tel:${detail.phone}` : undefined} aria-disabled={!detail.phone}>☎ Call Customer</a><button className="button button-secondary" type="button" onClick={() => { document.querySelector<HTMLInputElement>('[name="demoAt"]')?.focus(); }}>▦ Book Demo / Field Visit</button><a className="button button-secondary" href={detail.phone ? `https://wa.me/${detail.phone.replace(/\D/g, '')}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!detail.phone}>WhatsApp</a>{canAssign && <label className="lead-transfer">Assign / Transfer<select value="" onChange={(event) => void assign(event)} disabled={busy}><option value="">{detail.ownerRole === 'owner' ? 'Select team member' : detail.owner}</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}<button className="button button-danger" type="button" onClick={onArchive}>Delete Lead</button></div>
   {error && <p className="lead-form-error" role="alert">{error}</p>}{message && <p className="lead-detail-success" role="status">{message}</p>}</form>}
   {detail && <>{detail.conversion && <section className="lead-conversion-summary" aria-label="Lead conversion"><div><span className="auth-step">CONVERTED</span><h3>{detail.conversion.company.name}</h3><p>{detail.conversion.contact.name}{detail.conversion.contact.email ? ` · ${detail.conversion.contact.email}` : ''}</p>{detail.conversion.deal && <p>Deal created: {detail.conversion.deal.name}</p>}</div><span>{new Date(detail.conversion.convertedAt).toLocaleDateString()}</span></section>}{conversionOpen && conversionOptions && <form className="lead-conversion-form" onSubmit={convertLead}><div><h3>Convert lead to CRM records</h3><p>Keep the lead and its activity history. Select existing workspace records or create records from this lead.</p></div><label>Find a company or contact<div className="lead-conversion-search"><input value={conversionQuery} onChange={(event) => setConversionQuery(event.target.value)} maxLength={120} placeholder="Search this workspace" /><button className="button button-secondary" type="button" onClick={() => void loadConversionOptions(conversionQuery)} disabled={conversionBusy}>{conversionBusy ? 'Searching…' : 'Search'}</button></div></label><label>Company<select name="companyId" defaultValue=""><option value="">Create company “{detail.company}”</option>{conversionOptions.companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label><label>Contact<select name="contactId" defaultValue=""><option value="">Create contact from lead{detail.email ? ` (${detail.email})` : ' (email required)'}</option>{conversionOptions.contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}{contact.email ? ` · ${contact.email}` : ''}</option>)}</select></label>{!detail.email && <p className="lead-conversion-hint">This lead has no email. Select an existing contact or add an email before creating one.</p>}{conversionOptions.canCreateDeal && <label className="lead-conversion-checkbox"><input type="checkbox" name="createDeal" /> Also create a deal in the default pipeline</label>}<div className="lead-conversion-actions"><button className="button button-secondary" type="button" onClick={() => setConversionOpen(false)} disabled={conversionBusy}>Cancel</button><button className="button button-primary" type="submit" disabled={conversionBusy}>{conversionBusy ? 'Converting…' : 'Convert lead'}</button></div></form>}{error && <p className="lead-form-error" role="alert">{error}</p>}
-<form className="lead-call-form" onSubmit={logCall}><h3>Log Call &amp; Follow-up</h3><div className="lead-call-fields"><label className="sr-only" htmlFor="lead-call-status">Call result</label><select id="lead-call-status" name="callStatus"><option value="connected">Connected</option><option value="no_answer">No answer</option><option value="busy">Busy</option><option value="callback">Callback requested</option><option value="not_interested">Not interested</option></select><input name="duration" placeholder="Duration e.g. 03:20" /><input name="callFollowUp" type="datetime-local" aria-label="Follow-up date and time" /></div><textarea name="customerResponse" placeholder="Customer response" /><textarea name="nextAction" placeholder="Next action" /><button className="button button-primary" type="submit" disabled={busy}>Save Call &amp; Update Lead</button></form><form className="lead-call-form" onSubmit={createLeadActivity}><h3>Create a follow-up</h3><div className="lead-call-fields"><select name="activityType" aria-label="Activity type"><option value="task">Task</option><option value="meeting">Meeting</option><option value="note">Note</option><option value="email">Email</option></select><select name="activityPriority" aria-label="Activity priority"><option value="normal">Normal priority</option><option value="high">High priority</option><option value="low">Low priority</option></select><input name="activityDueAt" type="datetime-local" aria-label="Due date and time" /></div><input name="activityTitle" placeholder="Task, meeting, note, or follow-up title" required maxLength={160} /><textarea name="activityDescription" placeholder="Description or internal notes" maxLength={5000} /><button className="button button-primary" type="submit" disabled={activityBusy}>{activityBusy ? 'Saving…' : 'Add to activity timeline'}</button></form><section className="lead-call-history"><h3>Activity timeline &amp; call history</h3>{detail.activities.length ? detail.activities.map((activity) => <article key={activity.id}><strong>{activity.title}</strong><span>{activity.type.toUpperCase()} · {new Date(activity.createdAt).toLocaleString()} · {activity.createdBy}{activity.assignedTo ? ` · Assigned to ${activity.assignedTo}` : ''}</span>{activity.call?.status && <span>Call result: {activity.call.status.replaceAll('_', ' ')}{activity.call.durationSeconds !== null ? ` · ${Math.floor(activity.call.durationSeconds / 60)}:${String(activity.call.durationSeconds % 60).padStart(2, '0')}` : ''}</span>}{activity.dueAt && <span>Due {new Date(activity.dueAt).toLocaleString()}</span>}{activity.description && <p>{activity.description}</p>}{activity.call?.customerResponse && <p>Customer response: {activity.call.customerResponse}</p>}{activity.call?.nextAction && <p>Next action: {activity.call.nextAction}</p>}</article>) : <p>No activity history yet.</p>}</section></>}</section></div>;
+<form className="lead-call-form" onSubmit={logCall}><h3>Log Call &amp; Follow-up</h3><div className="lead-call-fields"><label className="sr-only" htmlFor="lead-call-status">Call result</label><select id="lead-call-status" name="callStatus"><option value="connected">Connected</option><option value="no_answer">No answer</option><option value="busy">Busy</option><option value="callback">Callback requested</option><option value="not_interested">Not interested</option></select><input name="duration" placeholder="Duration e.g. 03:20" /><input name="callFollowUp" type="datetime-local" aria-label="Follow-up date and time" /></div><textarea name="customerResponse" placeholder="Customer response" /><textarea name="nextAction" placeholder="Next action" /><button className="button button-primary" type="submit" disabled={busy}>Save Call &amp; Update Lead</button></form><form className="lead-call-form" onSubmit={createLeadActivity}><h3>Create a follow-up</h3><div className="lead-call-fields"><select name="activityType" aria-label="Activity type"><option value="task">Task</option><option value="meeting">Meeting</option><option value="note">Note</option><option value="email">Email</option></select><select name="activityPriority" aria-label="Activity priority"><option value="normal">Normal priority</option><option value="high">High priority</option><option value="low">Low priority</option></select><input name="activityDueAt" type="datetime-local" aria-label="Due date and time" /></div><input name="activityTitle" placeholder="Task, meeting, note, or follow-up title" required maxLength={160} /><textarea name="activityDescription" placeholder="Description or internal notes" maxLength={5000} /><button className="button button-primary" type="submit" disabled={activityBusy}>{activityBusy ? 'Saving…' : 'Add to activity timeline'}</button></form><section className="lead-call-history"><h3>Activity timeline &amp; call history</h3>{detail.activities.length ? detail.activities.map((activity) => <article key={activity.id}><strong>{activity.title}</strong><span>{activity.type.toUpperCase()} · {new Date(activity.createdAt).toLocaleString()} · {activity.createdBy}{activity.assignedTo ? ` · Assigned to ${activity.assignedTo}` : ''}</span>{activity.call?.status && <span>Call result: {activity.call.status.replaceAll('_', ' ')}{activity.call.durationSeconds !== null ? ` · ${Math.floor(activity.call.durationSeconds / 60)}:${String(activity.call.durationSeconds % 60).padStart(2, '0')}` : ''}</span>}{activity.dueAt && <span>Due {new Date(activity.dueAt).toLocaleString()}</span>}{activity.description && <p>{activity.description}</p>}{activity.call?.customerResponse && <p>Customer response: {activity.call.customerResponse}</p>}{activity.call?.nextAction && <p>Next action: {activity.call.nextAction}</p>}</article>) : <p>No activity history yet.</p>}</section></>}</section></div>, document.body);
 }
 
 export default function LeadsManager() {
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [workspaceId, setWorkspaceId] = useState('');
   const [query, setQuery] = useState('');
   const [source, setSource] = useState('');
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
@@ -222,10 +229,34 @@ export default function LeadsManager() {
   const hasActiveFilters = Boolean(query || source || statusFilters.length || assignedFilters.length || followUpFilter !== 'any');
 
   useEffect(() => {
-    const reloadWorkspaceData = () => { setRefresh((value) => value + 1); setAssignmentRefresh((value) => value + 1); };
+    const readWorkspaceId = () => {
+      try {
+        const saved = sessionStorage.getItem('myr.organization');
+        const organization = saved ? JSON.parse(saved) as { id?: unknown } : null;
+        return typeof organization?.id === 'string' ? organization.id : '';
+      } catch { return ''; }
+    };
+    setWorkspaceId(readWorkspaceId());
+    const reloadWorkspaceData = () => {
+      const nextWorkspaceId = readWorkspaceId();
+      setWorkspaceId(nextWorkspaceId);
+      setLeads([]);
+      setPageInfo({ total: 0, totalPages: 0 });
+      setLoading(true);
+      setError('');
+      setCanImportLeads(false);
+      setCanManageAssignments(false);
+      setAssignees([]);
+      setAssignmentUserIds([]);
+      setAutoAssignEnabled(false);
+      setSelectedLeadIds([]);
+      setRefresh((value) => value + 1);
+      setAssignmentRefresh((value) => value + 1);
+    };
+    const reloadDemoData = () => { setRefresh((value) => value + 1); setAssignmentRefresh((value) => value + 1); };
     window.addEventListener('myr:organization-changed', reloadWorkspaceData);
-    window.addEventListener('myr:demo-data-changed', reloadWorkspaceData);
-    return () => { window.removeEventListener('myr:organization-changed', reloadWorkspaceData); window.removeEventListener('myr:demo-data-changed', reloadWorkspaceData); };
+    window.addEventListener('myr:demo-data-changed', reloadDemoData);
+    return () => { window.removeEventListener('myr:organization-changed', reloadWorkspaceData); window.removeEventListener('myr:demo-data-changed', reloadDemoData); };
   }, []);
   const [page, setPage] = useState(1);
   const [pageInfo, setPageInfo] = useState({ total: 0, totalPages: 0 });
@@ -236,6 +267,7 @@ export default function LeadsManager() {
   const [dialogLead, setDialogLead] = useState<Lead | null | undefined>(undefined);
   const [detailLead, setDetailLead] = useState<Lead | null>(null);
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [canManageAssignments, setCanManageAssignments] = useState(false);
   const [canImportLeads, setCanImportLeads] = useState(false);
   const [showLeadCsvImport, setShowLeadCsvImport] = useState(false);
@@ -249,44 +281,16 @@ export default function LeadsManager() {
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-    async function loadImportPermission() {
-      try {
-        const response = await crmApiFetch('/auth/me', { signal: controller.signal });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(errorMessage(payload));
-        if (!Array.isArray(payload.organizations)) throw new Error('Could not verify workspace permissions for lead import.');
-        let selectedOrganizationId = '';
-        try {
-          const saved = sessionStorage.getItem('myr.organization');
-          const parsed = saved ? JSON.parse(saved) as { id?: unknown } : null;
-          if (typeof parsed?.id === 'string') selectedOrganizationId = parsed.id;
-        } catch { /* Ignore invalid cached organization data. */ }
-        const organizations = payload.organizations as { id?: unknown; role?: unknown }[];
-        const selected = organizations.find(({ id }) => id === selectedOrganizationId) ?? organizations[0];
-        if (!controller.signal.aborted) {
-          setCanImportLeads(selected?.role === 'owner' || selected?.role === 'admin');
-        }
-      } catch (caught) {
-        if (!controller.signal.aborted) {
-          setCanImportLeads(false);
-          setError(caught instanceof Error ? caught.message : 'Could not verify workspace permissions for lead import.');
-        }
-      }
-    }
-    void loadImportPermission();
-    return () => controller.abort();
-  }, [assignmentRefresh]);
-
-  useEffect(() => {
     let cancelled = false;
     async function loadAssignmentSettings() {
+      if (!workspaceId) return;
       try {
         const response = await crmApiFetch('/leads/assignment-settings');
         const payload = await response.json();
         if (!response.ok) throw new Error(errorMessage(payload));
         if (cancelled) return;
         setCanManageAssignments(Boolean(payload.data?.canManage));
+        setCanImportLeads(Boolean(payload.data?.canManage));
         const availableAssignees = Array.isArray(payload.data?.assignees) ? payload.data.assignees as LeadAssignee[] : [];
         const availableIds = new Set(availableAssignees.map((assignee) => assignee.id));
         setAssignees(availableAssignees);
@@ -300,12 +304,28 @@ export default function LeadsManager() {
     }
     void loadAssignmentSettings();
     return () => { cancelled = true; };
-  }, [assignmentRefresh]);
+  }, [assignmentRefresh, workspaceId]);
 
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    let timedOut = false;
+    let workspaceTimeout: number | undefined;
+    const requestTimeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15_000);
     const timer = window.setTimeout(async () => {
+      if (!workspaceId) {
+        window.clearTimeout(requestTimeout);
+        workspaceTimeout = window.setTimeout(() => {
+          if (!cancelled) {
+            setError('The active workspace is not ready yet. Retry from the workspace menu, then reload leads.');
+            setLoading(false);
+          }
+        }, 8_000);
+        return;
+      }
       setLoading(true);
       setError('');
       const params = new URLSearchParams();
@@ -322,26 +342,29 @@ export default function LeadsManager() {
         if (!response.ok) throw new Error(errorMessage(payload));
         if (!cancelled) { setLeads(Array.isArray(payload.data) ? payload.data as Lead[] : []); setPageInfo({ total: payload.meta?.total ?? 0, totalPages: payload.meta?.totalPages ?? 0 }); }
       } catch (caught) {
-        if (cancelled || (caught instanceof Error && caught.name === 'AbortError')) return;
-        setError(caught instanceof Error && caught.message.includes('fetch') ? 'Could not reach the CRM API. Start the API server and try again.' : caught instanceof Error ? caught.message : 'Could not load leads.');
+        if (cancelled || (!timedOut && caught instanceof Error && caught.name === 'AbortError')) return;
+        setError(timedOut ? 'Loading leads timed out. Check the API connection and retry.' : caught instanceof Error && caught.message.includes('fetch') ? 'Could not reach the CRM API. Start the API server and try again.' : caught instanceof Error ? caught.message : 'Could not load leads.');
       } finally {
+        window.clearTimeout(requestTimeout);
         if (!cancelled) setLoading(false);
       }
     }, query ? 220 : 0);
-    return () => { cancelled = true; window.clearTimeout(timer); controller.abort(); };
-  }, [query, source, statusFilters, assignedFilters, followUpFilter, pageSize, refresh, page, sort]);
+    return () => { cancelled = true; window.clearTimeout(timer); window.clearTimeout(requestTimeout); if (workspaceTimeout) window.clearTimeout(workspaceTimeout); controller.abort(); };
+  }, [query, source, statusFilters, assignedFilters, followUpFilter, pageSize, refresh, page, sort, workspaceId]);
 
   useEffect(() => {
+    if (!workspaceId) return;
     let cancelled = false;
     void crmApiFetch('/leads/follow-up-summary').then(async (response) => { const payload = await response.json(); if (!response.ok) throw new Error(errorMessage(payload)); if (!cancelled) setFollowUpSummary(payload.data); }).catch(() => { if (!cancelled) setFollowUpSummary({ today: 0, tomorrow: 0, overdue: 0 }); });
     return () => { cancelled = true; };
-  }, [refresh]);
+  }, [refresh, workspaceId]);
 
   useEffect(() => {
+    if (!workspaceId) return;
     let cancelled = false;
     void crmApiFetch('/leads/analytics').then(async (response) => { const payload = await response.json(); if (!response.ok) throw new Error(errorMessage(payload)); if (!cancelled) { const colors: Record<string, string> = { website: '#3979d5', facebook: '#3478d4', instagram: '#b84ca8', meta_ads: '#7757d6', google: '#db8a35', referral: '#7956d7', linkedin: '#2c9a91', other: '#e19843', new: '#477dd0', contacted: '#dd9b37', qualified: '#27976f', disqualified: '#cf5b64' }; const normalize = (items: DistributionDatum[]) => items.map((item) => ({ ...item, label: item.label.replace(/\b\w/g, (letter) => letter.toUpperCase()), color: colors[item.label] ?? '#8164ce' })); setLeadAnalytics({ bySource: normalize(payload.data.bySource ?? []), byStatus: normalize(payload.data.byStatus ?? []) }); } }).catch(() => { if (!cancelled) setLeadAnalytics({ bySource: [], byStatus: [] }); });
     return () => { cancelled = true; };
-  }, [refresh]);
+  }, [refresh, workspaceId]);
 
   async function archive(lead: Lead) {
     if (!window.confirm(`Archive ${lead.name}? It will be removed from the active lead list.`)) return;
@@ -531,7 +554,7 @@ export default function LeadsManager() {
       })}
       {!loading && !error && !leads.length && <tr><td colSpan={canManageAssignments ? 7 : 6}><div className="leads-empty"><span className="leads-empty-icon">♙</span><strong>{hasActiveFilters ? 'No matching leads' : 'No leads yet'}</strong><p>{hasActiveFilters ? 'Try changing your search or filters.' : 'Add your first lead to start building your pipeline.'}</p>{!hasActiveFilters && <button className="button button-primary" type="button" onClick={() => setDialogLead(null)}>Add a lead</button>}</div></td></tr>}
     </tbody></table></div><div className="module-table-footer"><span>{loading ? 'Loading leads' : `Showing ${leads.length} of ${pageInfo.total} leads`}</span><div className="table-pagination"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button><span>Page {page} of {Math.max(1, pageInfo.totalPages)}</span><button type="button" disabled={pageInfo.totalPages === 0 || page >= pageInfo.totalPages || loading} onClick={() => setPage((value) => value + 1)}>Next</button></div></div></section>
-    {dialogLead !== undefined && <LeadDialog lead={dialogLead} onClose={() => setDialogLead(undefined)} onSaved={saved} />}
+    {dialogLead !== undefined && createWorkspaceDialogPortal(<LeadDialog lead={dialogLead} onClose={() => setDialogLead(undefined)} onSaved={saved} />)}
     {detailLead && <LeadDetailDialog lead={detailLead} assignees={assignees} canAssign={canManageAssignments} onClose={() => setDetailLead(null)} onSaved={saved} onArchive={() => { setDetailLead(null); void archive(detailLead); }} />}
   </section>;
 }

@@ -12,6 +12,7 @@ const request = (role: "owner" | "sales_rep" = "owner") => ({
   headers: {},
   params: {},
   path: "/api/v1/reports/summary",
+  enabledModules: ["reports", "leads", "deals", "activities"],
 });
 
 describe("ReportsController", () => {
@@ -43,8 +44,9 @@ describe("ReportsController", () => {
           ];
         },
       },
+      pipeline: { groupBy: async () => [{ isDefault: true, _count: { _all: 1 } }] },
     };
-    const controller = new ReportsController(prisma as never);
+    const controller = new ReportsController(prisma as never, { ensureWorkspaceSamples: async () => undefined } as never);
 
     const result = await controller.summary(request("sales_rep"));
 

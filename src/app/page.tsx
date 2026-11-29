@@ -15,6 +15,7 @@ import { crmApiFetch } from '../lib/api-client';
 import { crmNavigation, navigationForModules } from '../lib/crm-navigation';
 import { useWorkspaceModuleAccess } from './components/WorkspaceModuleAccess';
 import { readWorkspacePreference, writeWorkspacePreference } from '../lib/workspace-preferences';
+import { WorkspaceAutoRefreshControl } from './components/WorkspaceAutoRefresh';
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
@@ -109,7 +110,7 @@ export default function Home() {
         <div className="nav-section-label">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
           {navigationForModules(crmNavigation, enabledModules).map((item) => (
-            <a
+            <Link
               className={`nav-item${item.label === 'Overview' ? " active" : ""}`}
               href={item.href}
               key={item.label}
@@ -117,7 +118,7 @@ export default function Home() {
               <Icon name={item.icon === 'vendors' ? 'building' : item.icon === 'billing' || item.icon === 'subscription' || item.icon === 'settings' ? 'coins' : item.icon === 'team' ? 'users' : item.icon} />
               <span>{item.label}</span>
               {"count" in item && typeof item.count === "number" && item.count > 0 && <span className="nav-count">{item.count}</span>}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -144,6 +145,7 @@ export default function Home() {
             <SubscriptionExpiryBanner />
             <GlobalSearch />
             <NotificationPopover />
+            <WorkspaceAutoRefreshControl />
             <ProfileMenu />
             <div className="preview-chip"><span /> Live workspace data</div>
             <button className="header-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
@@ -159,11 +161,11 @@ export default function Home() {
               <p className="welcome-copy">Here&apos;s what&apos;s happening with your workspace today.</p>
             </div>
             <div className="welcome-actions">
-              {enabledModules?.includes('reports') && <a className="button button-secondary" href="/reports">View reports <span className="button-caret">↗</span></a>}
+              {enabledModules?.includes('reports') && <Link className="button button-secondary" href="/reports">View reports <span className="button-caret">↗</span></Link>}
               <ClearSampleDataButton />
-              {enabledModules?.includes('leads') && <a className="button button-primary" href="/leads">
+              {enabledModules?.includes('leads') && <Link className="button button-primary" href="/leads">
                 <Icon name="plus" /> Add new lead
-              </a>}
+              </Link>}
             </div>
           </section>
 

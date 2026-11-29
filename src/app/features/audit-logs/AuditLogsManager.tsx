@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { crmApiFetch } from '../../../lib/api-client';
 import styles from './AuditLogsManager.module.css';
+import { useWorkspaceAutoRefresh } from '../../components/WorkspaceAutoRefresh';
 
 type AuditEvent = {
   id: string;
@@ -43,6 +44,7 @@ export default function AuditLogsManager() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  useWorkspaceAutoRefresh(setRefresh);
   const [filters, setFilters] = useState<AuditFilters>(emptyFilters);
   const [activeFilters, setActiveFilters] = useState<AuditFilters>(emptyFilters);
   const [filterError, setFilterError] = useState('');

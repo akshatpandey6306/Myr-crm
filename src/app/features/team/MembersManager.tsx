@@ -1,6 +1,7 @@
 'use client';
 
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { crmApiFetch } from '../../../lib/api-client';
 import { createCsv, downloadCsv, parseCsv } from '../../../lib/csv';
 import LeadCsvImport from '../leads/LeadCsvImport';
@@ -112,7 +113,11 @@ export default function MembersManager() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    window.addEventListener('myr:workspace-refresh', load);
+    return () => window.removeEventListener('myr:workspace-refresh', load);
+  }, [load]);
 
   async function validateEmployeeCsv(rows: EmployeeImportRow[]) {
     setEmployeeCsvBusy(true);
@@ -430,7 +435,7 @@ export default function MembersManager() {
         </section>
 
         <section className={styles.panel}>
-          <div className={styles.panelHeading}><div><h2>Lead onboarding</h2><p>Use the Leads area for manual creation, editing, search, filters, and archiving.</p></div><a className="button button-secondary" href="/leads">Open lead management</a></div>
+          <div className={styles.panelHeading}><div><h2>Lead onboarding</h2><p>Use the Leads area for manual creation, editing, search, filters, and archiving.</p></div><Link className="button button-secondary" href="/leads">Open lead management</Link></div>
           <div className={styles.csvImport}><LeadCsvImport compact onImported={(count) => setNotice(`${count} leads were imported into this workspace.`)} /></div>
         </section>
 
