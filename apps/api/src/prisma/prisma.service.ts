@@ -54,6 +54,23 @@ export function hasPostgresTls(url: string) {
   }
 }
 
+export function configureNodePostgresTls(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get("sslmode")?.toLowerCase() !== "require") return url;
+
+    // node-postgres defaults sslmode=require to certificate verification, while
+    // PostgreSQL/libpq defines require as encrypted transport without CA checks.
+    // Supabase pooler certificates use a private CA, so preserve require's
+    // documented behavior here. Use verify-full plus Supabase's CA when the
+    // application needs server-certificate verification.
+    parsed.searchParams.set("uselibpqcompat", "true");
+    return serializePostgresUrl(parsed);
+  } catch {
+    return url;
+  }
+}
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
@@ -69,7 +86,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     // up or plan updates fan out to existing workspaces. Give transactions
     // enough time to acquire a connection and finish without failing as 500s.
     super({
-      adapter: new PrismaPg({ connectionString: normalizedConnectionString }),
+      adapter: new PrismaPg({ connectionString: configureNodePostgresTls(normalizedConnectionString) }),
       transactionOptions: {
         maxWait: 15_000,
         timeout: 30_000,

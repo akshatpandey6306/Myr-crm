@@ -227,6 +227,11 @@ for the current service map, ownership, local workflow, and remaining migration.
 Update this section whenever implementation changes are made. Include what
 changed, checks actually run, and any important remaining limitation.
 
+- 2026-11-29: Configured the runtime PostgreSQL adapter to honor PostgreSQL
+  `sslmode=require` semantics with private-CA poolers, avoiding node-postgres's
+  default certificate verification mismatch. Prisma migration commands keep
+  the original connection URL. API tests and typecheck passed.
+
 - 2026-11-29: Kept Overview navigation on Next.js client-side links and added
   a workspace-scoped Auto refresh switch in the top bar. When enabled, the
   current page's workspace data refreshes every 45 seconds while the tab is
