@@ -1,16 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 620" role="img" aria-labelledby="title">
   <title id="title">LeadPilot</title>
   <defs>
-    <linearGradient id="mark" x1=".12" y1=".9" x2=".9" y2=".15">
-      <stop offset="0" stop-color="#f42383"/>
-      <stop offset="1" stop-color="#5a16d5"/>
+    <linearGradient id="growth" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#f31283"/>
+      <stop offset="1" stop-color="#5800cc"/>
     </linearGradient>
   </defs>
-  <rect width="360" height="320" rx="24" fill="#fff"/>
-  <g fill="url(#mark)">
-    <path d="M28 274V214q0-10 10-14l39-14q10-4 10 8v80z"/>
-    <path d="M102 274V170q0-10 10-14l39-14q10-4 10 8v124z"/>
-    <path d="M176 274V126q0-10 10-14l39-14q10-4 10 8v168z"/>
+  <rect width="600" height="620" rx="30" fill="#fff"/>
+  <g fill="url(#growth)">
+    <path d="M145 548v-125a16 16 0 0 1 16-16h58a16 16 0 0 1 16 16v125z"/>
+    <path d="M258 548V328a16 16 0 0 1 16-16h58a16 16 0 0 1 16 16v220z"/>
+    <path d="M370 548V260a16 16 0 0 1 16-16h62a16 16 0 0 1 16 16v288z"/>
   </g>
-  <path d="M23 271c6-74 72-129 203-190l-26-20 123-36-45 116-27-35C132 159 81 210 78 267" fill="none" stroke="url(#mark)" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"/>
+  <path d="M48 466c5-65 72-127 195-190 76-39 143-81 209-129" fill="none" stroke="url(#growth)" stroke-linecap="round" stroke-width="72"/>
+  <path d="M365 119 523 80 445 219 421 158z" fill="url(#growth)"/>
 </svg>
