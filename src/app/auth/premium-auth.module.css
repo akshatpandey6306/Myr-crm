@@ -1,6 +1,6 @@
 .page { --navy: #191848; display: grid; min-height: 100svh; grid-template-columns: minmax(0, 1.08fr) minmax(390px, .92fr); background: #fff; color: #252543; }
 .story { position: relative; display: flex; min-width: 0; min-height: 100svh; flex-direction: column; overflow: hidden; padding: clamp(26px, 4.3vw, 68px) clamp(26px, 5vw, 78px) 30px; background: radial-gradient(ellipse at 73% 22%, rgb(117 84 231 / 42%), transparent 32%), radial-gradient(ellipse at 14% 87%, rgb(50 78 214 / 34%), transparent 44%), linear-gradient(142deg, #17153f, #29215d 55%, #171e52); color: #fff; }
-.brand { display: inline-flex; width: min(100%, 300px); align-items: center; margin: -24px 0 27px -18px; color: #fff; text-decoration: none; }
+.story .brand { display: inline-flex; width: min(100%, 300px); align-items: center; margin: calc(-1 * clamp(24px, 4.3vw, 52px)) 0 27px calc(-1 * clamp(18px, 4.3vw, 52px)); color: #fff; text-decoration: none; }
 .brand img { display: block; width: 100%; height: auto; flex: 0 1 auto; border-radius: 0; object-fit: contain; filter: none; }
 .logoImage { height: auto !important; object-fit: contain !important; object-position: center !important; }
 .brandCopy { display: grid; gap: 3px; line-height: 1.1; }
@@ -60,20 +60,21 @@
 
 /* On phones, keep the brand visible while giving the sign-in form the screen. */
 @media(max-width: 720px) {
-  .story { min-height: 88px; padding: 18px 22px; }
+  .story { min-height: 0; padding: 18px 22px; }
+  .story .brand { width: min(100%, 220px); margin: -10px 0 10px -12px; }
   .brand img { width: 100%; height: auto; flex-basis: auto; }
   .brandCopy strong { font-size: 19px; }
   .brandCopy small { font-size: 8px; }
   .storyContent,.benefits { display: none; }
-  .formSide { min-height: calc(100svh - 88px); padding: 24px 22px 18px; }
+  .formSide { min-height: calc(100svh - 108px); padding: 24px 22px 18px; }
   .formCard { margin: auto 0; }
   .formFooter { margin-top: 16px; }
 }
 
 @media(max-width: 420px) {
-  .story { min-height: 78px; padding: 15px 18px; }
-  .brand { gap: 9px; margin: -8px 0 14px -8px; }
+  .story { min-height: 0; padding: 14px 18px; }
+  .story .brand { width: min(100%, 200px); margin: -8px 0 8px -12px; }
   .brand img { width: 100%; height: auto; flex-basis: auto; }
   .brandCopy strong { font-size: 18px; }
-  .formSide { min-height: calc(100svh - 78px); padding: 20px 18px 16px; }
+  .formSide { min-height: calc(100svh - 96px); padding: 20px 18px 16px; }
 }
