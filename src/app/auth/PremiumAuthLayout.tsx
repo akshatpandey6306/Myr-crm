@@ -16,7 +16,7 @@ export default function PremiumAuthLayout({
     <main className={`${styles.page}${compact ? ` ${styles.compact}` : ''}`}>
       <section className={`${styles.story} premium-auth-story`} aria-label="LeadPilot CRM">
         <a className={styles.brand} href="/sign-in" aria-label="LeadPilot CRM & Sales Automation sign in">
-          <img className={styles.logoImage} src="/7%20(1).png" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
+          <img className={styles.logoImage} src="/brand-signin.png" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
         </a>
 
         <div className={styles.storyContent}>

@@ -74,7 +74,7 @@ export default function JoinWorkspacePage() {
     <main className="auth-page auth-security-page">
       <section className="auth-main">
         <div className="auth-card">
-          <Link className="brand auth-brand" href="/"><img className="brand-partner-logo" src="/6.png" alt="LeadPilot CRM & Sales Automation — Powered by MYR" /></Link>
+          <Link className="brand auth-brand" href="/"><img className="brand-partner-logo" src="/brand-workspace.png" alt="LeadPilot CRM & Sales Automation — Powered by MYR" /></Link>
           <span className="auth-step">WORKSPACE ACCESS</span>
           <h2>Join a workspace</h2>
           <p className="auth-subtitle">Enter the join code shared by your workspace admin. Your request will appear in their Team &amp; access page.</p>

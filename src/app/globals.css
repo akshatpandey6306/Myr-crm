@@ -113,14 +113,14 @@ input:focus-visible {
 
 /* LeadPilot brand mark and wordmark stay readable across app breakpoints. */
 .brand { gap: 11px; font-size: 25px; letter-spacing: -.7px; }
-.brand-partner-logo { width: 190px; height: auto; aspect-ratio: 3.12 / 1; max-width: 100%; border: 0; border-radius: 0; background: #fff; object-fit: cover; object-position: center; box-shadow: none; }
+.brand-partner-logo { width: 190px; height: auto; max-width: 100%; border: 0; border-radius: 0; background: transparent; object-fit: contain; box-shadow: none; }
 .brand-symbol-logo { display: none; width: 42px; height: 42px; border-radius: 8px; }
 .brand > span:last-child { color: #17174f; }
 .brand .brand-light { color: #5040c3; font-weight: 700; }
 .auth-brand > span:last-child { color: #fff; }
 .auth-brand .brand-light { color: #cbd0ff; }
 .control-panel-header .brand { font-size: 27px; }
-.mobile-nav-partner-logo { display: block; width: clamp(140px, 45vw, 190px); height: auto; aspect-ratio: 3.12 / 1; max-width: calc(100% - 54px); flex: 0 1 auto; object-fit: cover; object-position: center; }
+.mobile-nav-partner-logo { display: block; width: clamp(140px, 45vw, 190px); height: auto; max-width: calc(100% - 54px); flex: 0 1 auto; object-fit: contain; }
 
 @media (max-width: 600px) {
   .brand { gap: 9px; font-size: 23px; }

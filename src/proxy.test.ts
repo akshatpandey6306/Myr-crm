@@ -24,7 +24,7 @@ describe('auth proxy', () => {
   });
 
   it('allows public logo assets without a session cookie', () => {
-    for (const path of ['/advance-solution-logo.svg', '/leadpilot-advance-solution.svg', '/6.png', '/7%20(1).png', '/8.png']) {
+    for (const path of ['/advance-solution-logo.svg', '/leadpilot-advance-solution.svg', '/brand-signin.png', '/brand-workspace.png', '/brand-mark.png']) {
       expect(proxy(new NextRequest(`http://localhost${path}`)).status).toBe(200);
     }
   });

@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   title: "LeadPilot | Workspace overview",
   description: "LeadPilot customer relationship and sales workspace.",
   icons: {
-    icon: "/8.png",
-    apple: "/8.png",
+    icon: "/brand-mark.png",
+    apple: "/brand-mark.png",
   },
 };
 
