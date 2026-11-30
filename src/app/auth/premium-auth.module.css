@@ -1,6 +1,6 @@
 .page { --navy: #191848; display: grid; min-height: 100svh; grid-template-columns: minmax(0, 1.08fr) minmax(390px, .92fr); background: #fff; color: #252543; }
 .story { position: relative; display: flex; min-width: 0; min-height: 100svh; flex-direction: column; overflow: hidden; padding: clamp(26px, 4.3vw, 68px) clamp(26px, 5vw, 78px) 30px; background: radial-gradient(ellipse at 73% 22%, rgb(117 84 231 / 42%), transparent 32%), radial-gradient(ellipse at 14% 87%, rgb(50 78 214 / 34%), transparent 44%), linear-gradient(142deg, #17153f, #29215d 55%, #171e52); color: #fff; }
-.brand { display: inline-flex; width: min(100%, 300px); align-items: center; color: #fff; text-decoration: none; }
+.brand { display: inline-flex; width: min(100%, 300px); align-items: center; margin: -24px 0 27px -18px; color: #fff; text-decoration: none; }
 .brand img { display: block; width: 100%; height: auto; flex: 0 1 auto; border-radius: 0; object-fit: contain; filter: none; }
 .logoImage { height: auto !important; object-fit: contain !important; object-position: center !important; }
 .brandCopy { display: grid; gap: 3px; line-height: 1.1; }
@@ -72,7 +72,7 @@
 
 @media(max-width: 420px) {
   .story { min-height: 78px; padding: 15px 18px; }
-  .brand { gap: 9px; }
+  .brand { gap: 9px; margin: -8px 0 14px -8px; }
   .brand img { width: 100%; height: auto; flex-basis: auto; }
   .brandCopy strong { font-size: 18px; }
   .formSide { min-height: calc(100svh - 78px); padding: 20px 18px 16px; }
