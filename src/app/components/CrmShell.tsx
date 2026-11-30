@@ -76,7 +76,7 @@ export default function CrmShell({ active, children }: { active: string; childre
     <main className={`app-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
         <div className="sidebar-brand-row">
-          <Link className="brand" href="/" aria-label="LeadPilot by Advance Solution home"><img className="brand-partner-logo" src="/leadpilot-advance-solution.svg" alt="LeadPilot by Advance Solution" /><img className="brand-symbol-logo" src="/advance-solution-logo.svg" alt="" /></Link>
+          <Link className="brand" href="/" aria-label="LeadPilot CRM & Sales Automation home"><img className="brand-partner-logo" src="/leadpilot-crm-sales-light.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR" /><img className="brand-symbol-logo" src="/leadpilot-symbol-light.svg" alt="" /></Link>
           <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleSidebar}><span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span></button>
         </div>
         <WorkspaceSwitcher />

@@ -113,7 +113,7 @@ export default function WorkspaceBillingSettingsPage() {
 
       try {
         const logo = new Image();
-        logo.src = '/leadpilot-advance-solution.svg';
+        logo.src = '/leadpilot-crm-sales-light.svg';
         await logo.decode();
         context.drawImage(logo, 82, 76, 370, 84);
       } catch { /* Keep the LeadPilot wordmark if the logo cannot be loaded. */ }
@@ -253,7 +253,7 @@ export default function WorkspaceBillingSettingsPage() {
     </section>
     {selectedReceipt && <div className="leadpilot-receipt-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedReceipt(null); }}>
       <section className="leadpilot-receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="leadpilot-receipt-title">
-        <header className="leadpilot-receipt-topbar"><div className="leadpilot-receipt-brand"><img src="/leadpilot-advance-solution.svg" alt="LeadPilot by Advance Solution"/><span>Workspace billing</span></div><button type="button" className="button button-secondary" onClick={() => setSelectedReceipt(null)} aria-label="Close receipt">Close</button></header>
+        <header className="leadpilot-receipt-topbar"><div className="leadpilot-receipt-brand"><img src="/leadpilot-crm-sales-light.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR"/><span>Workspace billing</span></div><button type="button" className="button button-secondary" onClick={() => setSelectedReceipt(null)} aria-label="Close receipt">Close</button></header>
         <div className="leadpilot-receipt-heading"><div><span className="auth-step">PAYMENT RECEIPT</span><h2 id="leadpilot-receipt-title">{receiptNumber(selectedReceipt)}</h2></div><span className="subscription-payment-history-status is-succeeded">Paid · Verified</span></div>
         <div className="leadpilot-receipt-meta"><div><span>Billed to</span><strong>{selectedReceipt.customerName}</strong><small>{selectedReceipt.customerEmail}</small></div><div><span>Workspace</span><strong>{selectedReceipt.organizationName}</strong></div><div><span>Paid on</span><strong>{new Date(selectedReceipt.verifiedAt ?? selectedReceipt.createdAt).toLocaleString()}</strong></div></div>
         <div className="leadpilot-receipt-line"><div><strong>{planNameFor(selectedReceipt)}</strong><span>{selectedReceipt.paymentType === 'trial' ? 'Paid trial access' : selectedReceipt.paymentType === 'renewal' ? 'Subscription renewal' : 'Subscription plan purchase / upgrade'}</span></div><strong>{selectedReceipt.currency} {Number(selectedReceipt.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>

@@ -88,7 +88,7 @@ export default function MobileNavigation({ active, enabledModules }: { active: s
     <div className="mobile-nav-layer" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <nav className="mobile-nav-drawer" id="mobile-module-menu" aria-label="Main navigation">
         <div className="mobile-nav-heading">
-          <img className="mobile-nav-partner-logo" src="/leadpilot-advance-solution.svg" alt="LeadPilot by Advance Solution" />
+          <img className="mobile-nav-partner-logo" src="/leadpilot-crm-sales-light.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
           <button type="button" aria-label="Close menu" onClick={() => setOpen(false)}>×</button>
         </div>
         <p className="mobile-nav-workspace">{workspaceName} <span>·</span> WORKSPACE</p>

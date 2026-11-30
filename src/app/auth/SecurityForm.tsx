@@ -96,7 +96,7 @@ export default function SecurityForm({ mode, token = '' }: { mode: Mode; token?:
     <main className="auth-page auth-security-page">
       <section className="auth-main">
         <div className="auth-card">
-          <Link className="brand auth-brand" href="/"><img className="brand-partner-logo" src="/leadpilot-advance-solution-white.svg" alt="LeadPilot Advance Solution" /></Link>
+          <Link className="brand auth-brand" href="/"><img className="brand-partner-logo" src="/leadpilot-crm-sales-light.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR" /></Link>
           <span className="auth-step">ACCOUNT SECURITY</span>
           <h2>{heading.title}</h2>
           <p className="auth-subtitle">{heading.description}</p>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-labelledby="title">
+  <title id="title">LeadPilot CRM &amp; Sales Automation — Powered by MYR</title>
+  <defs>
+    <linearGradient id="mark" x1=".12" y1=".9" x2=".9" y2=".15">
+      <stop offset="0" stop-color="#f42383"/>
+      <stop offset="1" stop-color="#5a16d5"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" fill="#fff"/>
+  <g fill="url(#mark)">
+    <path d="M20 265c11-63 76-121 201-179L187 64l105-28-44 103-22-32C121 154 73 200 67 244l50 17V150l47 4v115h36V113l48 3v153z"/>
+    <path d="M62 244c8 35 46 56 93 57l-4-39-84-35z"/>
+  </g>
+  <path d="M352 22v276" fill="none" stroke="#d8d8d8" stroke-width="4"/>
+  <text x="402" y="151" fill="#080808" font-family="Arial, Helvetica, sans-serif" font-size="150" font-weight="750" letter-spacing="-6">Lead</text>
+  <text x="739" y="151" fill="#ffa51f" font-family="Arial, Helvetica, sans-serif" font-size="150" font-weight="750" letter-spacing="-6">Pilot</text>
+  <text x="1162" y="47" fill="#080808" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="600">TM</text>
+  <text x="397" y="232" fill="#080808" font-family="Arial, Helvetica, sans-serif" font-size="53" font-weight="300" letter-spacing="1">CRM &amp; Sales Automation</text>
+  <text x="676" y="298" fill="#080808" font-family="Arial, Helvetica, sans-serif" font-size="28" font-style="italic" font-weight="400">Powered by MYR</text>
+</svg>

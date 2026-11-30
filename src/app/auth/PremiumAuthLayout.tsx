@@ -15,12 +15,8 @@ export default function PremiumAuthLayout({
   return (
     <main className={`${styles.page}${compact ? ` ${styles.compact}` : ''}`}>
       <section className={`${styles.story} premium-auth-story`} aria-label="LeadPilot CRM">
-        <a className={styles.brand} href="/sign-in" aria-label="LeadPilot Advance Solution sign in">
-          <img src="/advance-solution-logo.svg" alt="" />
-          <span className={styles.brandCopy}>
-            <strong>LeadPilot</strong>
-            <small>ADVANCE SOLUTION</small>
-          </span>
+        <a className={styles.brand} href="/sign-in" aria-label="LeadPilot CRM & Sales Automation sign in">
+          <img src="/leadpilot-crm-sales-dark.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
         </a>
 
         <div className={styles.storyContent}>

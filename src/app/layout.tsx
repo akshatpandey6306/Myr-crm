@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   title: "LeadPilot | Workspace overview",
   description: "LeadPilot customer relationship and sales workspace.",
   icons: {
-    icon: "/advance-solution-logo.svg",
-    apple: "/advance-solution-logo.svg",
+    icon: "/leadpilot-symbol-light.svg",
+    apple: "/leadpilot-symbol-light.svg",
   },
 };
 
