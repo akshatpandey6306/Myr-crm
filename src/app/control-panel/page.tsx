@@ -1270,7 +1270,7 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
     <main className="control-panel-page">
       <header className="control-panel-header">
         <div className="brand" aria-label="LeadPilot platform administration">
-          <img className="brand-partner-logo" src="/leadpilot-crm-sales-light.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
+          <img className="brand-partner-logo" src="/6.png" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
         </div>
         <div className="control-panel-header-actions">
           <span className="control-panel-live"><i /> Admin console</span>

@@ -100,7 +100,7 @@ export default function Home() {
       <aside className="sidebar">
         <div className="sidebar-brand-row">
           <Link className="brand" href="/" aria-label="LeadPilot home">
-            <img className="brand-partner-logo" src="/leadpilot-crm-sales-light.svg" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
+            <img className="brand-partner-logo" src="/6.png" alt="LeadPilot CRM & Sales Automation — Powered by MYR" />
           </Link>
           <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleSidebar}><span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span></button>
         </div>
