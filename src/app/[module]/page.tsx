@@ -220,7 +220,6 @@ export default function ModulePage({ params }: { params: Promise<{ module: strin
             <NotificationPopover />
             <WorkspaceAutoRefreshControl />
             <ProfileMenu />
-            <span className="preview-chip"><span />{['Leads', 'Contacts', 'Companies', 'Vendors', 'Billing & Invoicing', 'Deals', 'Email', 'Reports', 'Audit Logs', 'Settings', 'Team'].includes(data.title) ? 'Live workspace' : 'Preview data'}</span>
             <button className="header-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
             {signOutError && <span className="header-signout-error" role="alert">{signOutError}</span>}
           </div>

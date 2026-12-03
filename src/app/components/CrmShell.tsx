@@ -100,7 +100,6 @@ export default function CrmShell({ active, children }: { active: string; childre
             <NotificationPopover />
             <WorkspaceAutoRefreshControl />
             <ProfileMenu />
-            <span className="preview-chip"><span />{['Leads', 'Contacts', 'Companies', 'Deals', 'Team', 'Subscription'].includes(active) ? 'Live workspace' : 'Preview data'}</span>
             <button className="header-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
             {signOutError && <span className="header-signout-error" role="alert">{signOutError}</span>}
           </div>

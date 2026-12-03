@@ -8427,22 +8427,6 @@ body {
     font-size: 10px;
   }
 
-  .app-shell .topbar .preview-chip {
-    display: inline-flex !important;
-    flex: 0 0 auto;
-    gap: 4px;
-    border-radius: 999px;
-    padding: 4px 6px;
-    font-size: 8px;
-    white-space: nowrap;
-  }
-
-  .app-shell .topbar .preview-chip span {
-    width: 5px;
-    height: 5px;
-    flex: 0 0 5px;
-  }
-
 }
 
 @media (max-width: 760px) {
@@ -8943,12 +8927,6 @@ span[class*="type-pill"] { font-size: var(--type-meta) !important; }
   .app-shell .topbar .breadcrumbs > strong {
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-}
-
-@media (max-width: 420px) {
-  .app-shell .topbar .preview-chip {
-    display: none !important;
   }
 }
 
