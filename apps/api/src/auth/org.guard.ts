@@ -36,9 +36,7 @@ export class OrgGuard implements CanActivate {
             status: true,
             subscriptionStatus: true,
             subscriptionEndsAt: true,
-            subscriptionPlan: true,
             enabledModules: true,
-            subscriptionPlanOverrides: { select: { planCode: true, modules: true, isActive: true } },
           },
         },
       },
@@ -47,8 +45,8 @@ export class OrgGuard implements CanActivate {
     if (membership.organization.status !== "ACTIVE") {
       throw new ForbiddenException({ code: "organization_suspended", message: "This workspace has been suspended. Contact your account administrator." });
     }
-    const subscription = membership.organization;
-    const currentSubscriptionStatus = effectiveSubscriptionStatus(subscription.subscriptionStatus, subscription.subscriptionEndsAt);
+    const organization = membership.organization;
+    const currentSubscriptionStatus = effectiveSubscriptionStatus(organization.subscriptionStatus, organization.subscriptionEndsAt);
     if (currentSubscriptionStatus !== "active") {
       throw new ForbiddenException({
         code: currentSubscriptionStatus === "expired" ? "subscription_expired" : "subscription_required",
@@ -57,13 +55,12 @@ export class OrgGuard implements CanActivate {
     }
     request.orgId = membership.organizationId;
     request.organizationRole = membership.role.toLowerCase() as HttpRequest["organizationRole"];
-    const basePlan = subscription.subscriptionPlan
-      ? await this.prisma.subscriptionPlan.findUnique({ where: { code: subscription.subscriptionPlan }, select: { modules: true } })
-      : null;
-    const planOverride = subscription.subscriptionPlanOverrides?.find((override) => override.planCode === subscription.subscriptionPlan && override.isActive);
-    const workspaceModules = subscription.subscriptionPlan == null
-      ? subscription.enabledModules ?? membership.enabledModules ?? []
-      : planOverride?.modules ?? basePlan?.modules ?? [];
+    // The organization list is the effective entitlement snapshot. It is
+    // synchronized from the plan when a subscription changes, and may also
+    // be explicitly adjusted by a platform administrator for this workspace.
+    // Do not re-derive it from the plan here: doing so silently discards admin
+    // module grants and adds a second plan lookup to every authorized request.
+    const workspaceModules = organization.enabledModules;
     request.workspaceEnabledModules = workspaceModules;
     const isAdministrator = membership.role === "OWNER" || membership.role === "ADMIN";
     const enabledModules = isAdministrator
