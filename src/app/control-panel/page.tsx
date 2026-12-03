@@ -317,6 +317,7 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
   const [loadingMembers, setLoadingMembers] = useState<Record<string, boolean>>({});
   const [memberErrors, setMemberErrors] = useState<Record<string, string>>({});
   const [expandedDeals, setExpandedDeals] = useState<Record<string, WorkspaceDealPage | undefined>>({});
+  const [dealDialogOrganizationId, setDealDialogOrganizationId] = useState<string | null>(null);
   const [loadingDeals, setLoadingDeals] = useState<Record<string, boolean>>({});
   const [dealErrors, setDealErrors] = useState<Record<string, string>>({});
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
@@ -1119,9 +1120,11 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
 
   function toggleDeals(organization: Organization) {
     if (expandedDeals[organization.id] !== undefined) {
+      setDealDialogOrganizationId(null);
       setExpandedDeals((current) => ({ ...current, [organization.id]: undefined }));
       return;
     }
+    setDealDialogOrganizationId(organization.id);
     setExpandedDeals((current) => ({
       ...current,
       [organization.id]: { deals: [], page: 0, total: organization.dealCount },
@@ -1715,10 +1718,10 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                             className="control-panel-member-count control-panel-member-toggle"
                             type="button"
                             onClick={() => toggleDeals(organization)}
-                            aria-expanded={expandedDeals[organization.id] !== undefined}
+                            aria-expanded={dealDialogOrganizationId === organization.id}
                             aria-label={`View ${organization.dealCount} deals for ${organization.name}`}
                           >
-                            {expandedDeals[organization.id] !== undefined ? 'Hide deals' : 'View deals'} ({organization.dealCount})
+                            {dealDialogOrganizationId === organization.id ? 'Hide deals' : 'View deals'} ({organization.dealCount})
                           </button>
                           <small>
                             {tenantPlan
@@ -1782,13 +1785,17 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                           </button>
                         </div></td>
                     </tr>
-                     {expandedDeals[organization.id] !== undefined && (
-                       <tr className="control-panel-members-row">
-                         <td colSpan={8}>
+                     {dealDialogOrganizationId === organization.id && typeof document !== 'undefined' && createPortal(
+                       <div className="control-panel-deal-dialog-overlay" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') toggleDeals(organization); }} onMouseDown={(event) => { if (event.target === event.currentTarget) toggleDeals(organization); }}>
+                         <section className="control-panel-deal-dialog" role="dialog" aria-modal="true" aria-labelledby={`workspace-deals-title-${organization.id}`}>
+                           <header className="control-panel-deal-dialog-heading">
+                             <div><span>WORKSPACE DEALS</span><h2 id={`workspace-deals-title-${organization.id}`}>{organization.name}</h2><p>{organization.dealCount} deals in this workspace</p></div>
+                             <button className="control-panel-module-editor-close" type="button" aria-label="Close deals" onClick={() => toggleDeals(organization)}>×</button>
+                           </header>
                            {loadingDeals[organization.id] ? (
                              <p className="control-panel-empty">Loading deals…</p>
                            ) : dealErrors[organization.id] ? (
-                             <p className="control-panel-error" role="alert">{dealErrors[organization.id]}</p>
+                             <div><p className="control-panel-error" role="alert">{dealErrors[organization.id]}</p><button className="control-panel-action" type="button" onClick={() => void loadOrganizationDeals(organization, 1, false)}>Retry</button></div>
                            ) : expandedDeals[organization.id]?.deals.length ? (
                              <>
                                <div className="control-panel-deals-scroll">
@@ -1818,8 +1825,8 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                            ) : (
                              <p className="control-panel-empty">No active CRM deals.</p>
                            )}
-                         </td>
-                       </tr>
+                         </section>
+                       </div>, document.body,
                      )}
                      {expandedModules[organization.id] && typeof document !== 'undefined' && createPortal(
                        <div id={`workspace-modules-${organization.id}`} className="control-panel-module-dialog-overlay" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') setExpandedModules((current) => ({ ...current, [organization.id]: false })); }} onMouseDown={(event) => { if (event.target === event.currentTarget) setExpandedModules((current) => ({ ...current, [organization.id]: false })); }}>

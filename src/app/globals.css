@@ -3750,6 +3750,53 @@ td:first-child strong {
   min-width: 760px;
 }
 
+.control-panel-deal-dialog-overlay {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  background: rgb(24 21 42 / 56%);
+  overscroll-behavior: contain;
+}
+.control-panel-deal-dialog {
+  display: grid;
+  width: min(1120px, 100%);
+  max-height: min(820px, calc(100dvh - 48px));
+  gap: 18px;
+  overflow: auto;
+  box-sizing: border-box;
+  border: 1px solid #e8e4f4;
+  border-radius: 18px;
+  background: #fff;
+  padding: 22px;
+  box-shadow: 0 24px 70px rgb(18 15 39 / 28%);
+}
+.control-panel-deal-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  border-bottom: 1px solid #efedf5;
+  padding-bottom: 14px;
+}
+.control-panel-deal-dialog-heading > div { display: grid; gap: 4px; }
+.control-panel-deal-dialog-heading span { color: #7160da; font-size: 10px; font-weight: 750; letter-spacing: .1em; }
+.control-panel-deal-dialog-heading h2 { margin: 0; color: #302b49; font-size: 20px; }
+.control-panel-deal-dialog-heading p { margin: 0; color: #858196; font-size: 12px; }
+.control-panel-deal-dialog .control-panel-deals-scroll { width: 100%; }
+.control-panel-deal-dialog .control-panel-deals-table { min-width: 760px; }
+.control-panel-deal-dialog .control-panel-action { justify-self: start; min-height: 40px; }
+@media (max-width: 650px) {
+  .control-panel-deal-dialog-overlay { place-items: end center; padding: 8px; }
+  .control-panel-deal-dialog { width: 100%; max-height: calc(100dvh - 16px); gap: 14px; border-radius: 16px; padding: 16px; }
+  .control-panel-deal-dialog-heading h2 { font-size: 17px; }
+  .control-panel-deal-dialog .control-panel-deals-table { min-width: 700px; }
+}
+
 
 .subscription-page {
   min-height: 100vh;
