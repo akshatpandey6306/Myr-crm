@@ -369,6 +369,7 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
       (!createdAfter || createdDate >= createdAfter) &&
       (!createdBefore || createdDate <= createdBefore);
   });
+  const dealDialogOrganization = organizations.find(({ id }) => id === dealDialogOrganizationId) ?? null;
   const auditActions = [...new Set(auditLogs.map((log) => log.action))].sort();
   const normalizedAuditSearch = auditSearch.trim().toLowerCase();
   const pendingActionPlanCode = pendingSensitiveAction?.kind === 'subscription' && pendingSensitiveAction.status === 'active'
@@ -1785,49 +1786,6 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                           </button>
                         </div></td>
                     </tr>
-                     {dealDialogOrganizationId === organization.id && typeof document !== 'undefined' && createPortal(
-                       <div className="control-panel-deal-dialog-overlay" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') toggleDeals(organization); }} onMouseDown={(event) => { if (event.target === event.currentTarget) toggleDeals(organization); }}>
-                         <section className="control-panel-deal-dialog" role="dialog" aria-modal="true" aria-labelledby={`workspace-deals-title-${organization.id}`}>
-                           <header className="control-panel-deal-dialog-heading">
-                             <div><span>WORKSPACE DEALS</span><h2 id={`workspace-deals-title-${organization.id}`}>{organization.name}</h2><p>{organization.dealCount} deals in this workspace</p></div>
-                             <button className="control-panel-module-editor-close" type="button" aria-label="Close deals" onClick={() => toggleDeals(organization)}>×</button>
-                           </header>
-                           {loadingDeals[organization.id] ? (
-                             <p className="control-panel-empty">Loading deals…</p>
-                           ) : dealErrors[organization.id] ? (
-                             <div><p className="control-panel-error" role="alert">{dealErrors[organization.id]}</p><button className="control-panel-action" type="button" onClick={() => void loadOrganizationDeals(organization, 1, false)}>Retry</button></div>
-                           ) : expandedDeals[organization.id]?.deals.length ? (
-                             <>
-                               <div className="control-panel-deals-scroll">
-                                 <table className="control-panel-members-table control-panel-deals-table">
-                                   <thead><tr><th>DEAL</th><th>COMPANY</th><th>STATUS</th><th>PIPELINE</th><th>OWNER</th><th>CLOSE DATE</th><th>VALUE</th></tr></thead>
-                                   <tbody>
-                                     {expandedDeals[organization.id]?.deals.map((deal) => (
-                                       <tr key={deal.id}>
-                                         <td>{deal.name}</td>
-                                         <td>{deal.company ?? '—'}</td>
-                                         <td><span className={`control-panel-status ${deal.status}`}>{deal.status}</span></td>
-                                         <td>{deal.pipeline} · {deal.stage}</td>
-                                         <td>{deal.owner.name}<br /><small>{deal.owner.email}</small></td>
-                                         <td>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString() : '—'}</td>
-                                         <td>{organization.currency} {deal.value.toLocaleString()}</td>
-                                       </tr>
-                                     ))}
-                                   </tbody>
-                                 </table>
-                               </div>
-                               {expandedDeals[organization.id]!.deals.length < expandedDeals[organization.id]!.total && (
-                                 <button className="control-panel-action" type="button" disabled={loadingDeals[organization.id]} onClick={() => loadMoreDeals(organization)}>
-                                   {loadingDeals[organization.id] ? 'Loading…' : `Load more deals (${expandedDeals[organization.id]!.deals.length} of ${expandedDeals[organization.id]!.total})`}
-                                 </button>
-                               )}
-                             </>
-                           ) : (
-                             <p className="control-panel-empty">No active CRM deals.</p>
-                           )}
-                         </section>
-                       </div>, document.body,
-                     )}
                      {expandedModules[organization.id] && typeof document !== 'undefined' && createPortal(
                        <div id={`workspace-modules-${organization.id}`} className="control-panel-module-dialog-overlay" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') setExpandedModules((current) => ({ ...current, [organization.id]: false })); }} onMouseDown={(event) => { if (event.target === event.currentTarget) setExpandedModules((current) => ({ ...current, [organization.id]: false })); }}>
                            <div className="control-panel-module-dialog" role="dialog" aria-modal="true" aria-label={`Module access for ${organization.name}`}>
@@ -1878,6 +1836,46 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
               {visibleOrganizations.length === 0 && (
                 <p className="control-panel-empty">No workspaces match these filters. Try a different search or filter.</p>
               )}
+            </div>
+          )}
+          {dealDialogOrganization && (
+            <div className="control-panel-deal-dialog-overlay" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') toggleDeals(dealDialogOrganization); }} onMouseDown={(event) => { if (event.target === event.currentTarget) toggleDeals(dealDialogOrganization); }}>
+              <section className="control-panel-deal-dialog" role="dialog" aria-modal="true" aria-labelledby={`workspace-deals-title-${dealDialogOrganization.id}`}>
+                <header className="control-panel-deal-dialog-heading">
+                  <div><span>WORKSPACE DEALS</span><h2 id={`workspace-deals-title-${dealDialogOrganization.id}`}>{dealDialogOrganization.name}</h2><p>{dealDialogOrganization.dealCount} deals in this workspace</p></div>
+                  <button className="control-panel-module-editor-close" type="button" aria-label="Close deals" onClick={() => toggleDeals(dealDialogOrganization)}>x</button>
+                </header>
+                {loadingDeals[dealDialogOrganization.id] ? (
+                  <p className="control-panel-empty">Loading deals…</p>
+                ) : dealErrors[dealDialogOrganization.id] ? (
+                  <div><p className="control-panel-error" role="alert">{dealErrors[dealDialogOrganization.id]}</p><button className="control-panel-action" type="button" onClick={() => void loadOrganizationDeals(dealDialogOrganization, 1, false)}>Retry</button></div>
+                ) : expandedDeals[dealDialogOrganization.id]?.deals.length ? (
+                  <>
+                    <div className="control-panel-deals-scroll">
+                      <table className="control-panel-members-table control-panel-deals-table">
+                        <thead><tr><th>DEAL</th><th>COMPANY</th><th>STATUS</th><th>PIPELINE</th><th>OWNER</th><th>CLOSE DATE</th><th>VALUE</th></tr></thead>
+                        <tbody>{expandedDeals[dealDialogOrganization.id]?.deals.map((deal) => (
+                          <tr key={deal.id}>
+                            <td>{deal.name}</td><td>{deal.company ?? '—'}</td>
+                            <td><span className={`control-panel-status ${deal.status}`}>{deal.status}</span></td>
+                            <td>{deal.pipeline} · {deal.stage}</td>
+                            <td>{deal.owner.name}<br /><small>{deal.owner.email}</small></td>
+                            <td>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString() : '—'}</td>
+                            <td>{dealDialogOrganization.currency} {deal.value.toLocaleString()}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                    {expandedDeals[dealDialogOrganization.id]!.deals.length < expandedDeals[dealDialogOrganization.id]!.total && (
+                      <button className="control-panel-action" type="button" disabled={loadingDeals[dealDialogOrganization.id]} onClick={() => loadMoreDeals(dealDialogOrganization)}>
+                        {loadingDeals[dealDialogOrganization.id] ? 'Loading…' : `Load more deals (${expandedDeals[dealDialogOrganization.id]!.deals.length} of ${expandedDeals[dealDialogOrganization.id]!.total})`}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <p className="control-panel-empty">No active CRM deals.</p>
+                )}
+              </section>
             </div>
           )}
         </section>
