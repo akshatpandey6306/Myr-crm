@@ -1845,6 +1845,7 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                   <div><span>WORKSPACE DEALS</span><h2 id={`workspace-deals-title-${dealDialogOrganization.id}`}>{dealDialogOrganization.name}</h2><p>{dealDialogOrganization.dealCount} deals in this workspace</p></div>
                   <button className="control-panel-module-editor-close" type="button" aria-label="Close deals" onClick={() => toggleDeals(dealDialogOrganization)}>x</button>
                 </header>
+                <div className="control-panel-deal-dialog-content">
                 {loadingDeals[dealDialogOrganization.id] ? (
                   <p className="control-panel-empty">Loading deals…</p>
                 ) : dealErrors[dealDialogOrganization.id] ? (
@@ -1875,6 +1876,7 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                 ) : (
                   <p className="control-panel-empty">No active CRM deals.</p>
                 )}
+                </div>
               </section>
             </div>
           )}
