@@ -12,6 +12,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // Use a session/direct connection for Prisma schema operations when the
+    // application itself is configured with a transaction pooler.
+    url: process.env.DIRECT_URL?.trim() || env("DATABASE_URL"),
   },
 });

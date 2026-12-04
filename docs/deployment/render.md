@@ -57,13 +57,20 @@ server secrets in `NEXT_PUBLIC_*` variables.
 ```text
 NODE_ENV=production
 NODE_VERSION=24.15.0
-DATABASE_URL=<Supabase Session Pooler connection string on port 5432 with sslmode=require>
+DATABASE_URL=<Supabase connection string with sslmode=require>
+DIRECT_URL=<Supabase Session Pooler connection string on port 5432 with sslmode=require>
 API_PORT=4000
 API_PROXY_URL=http://127.0.0.1:4000/api/v1
 WEB_ORIGIN=https://<your-render-service>.onrender.com
 PLATFORM_ADMIN_EMAIL=<existing active platform administrator email>
 PARTNER_SECRET_ENCRYPTION_KEY=<64 hexadecimal characters>
 ```
+
+Use `DIRECT_URL` for migrations so Prisma does not run schema changes through
+Supabase's transaction pooler (port `6543`). On Render's free plan, append
+`npm run db:deploy --workspace @myr-crm/api` to the build command after the
+build steps. The deploy command will then use `DIRECT_URL`; the API continues
+to use `DATABASE_URL` at runtime.
 
 For production PayU, add the rotated **live** credentials:
 
