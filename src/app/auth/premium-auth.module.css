@@ -96,3 +96,82 @@
   .formSide { padding-top: 24px; padding-bottom: 18px; }
   .formFooter { margin-top: 24px; }
 }
+
+/* Keep the sign-in experience within the viewport and prevent logo clipping. */
+.page { height: 100dvh; min-height: 0; overflow: hidden; }
+.story { min-height: 0; padding: clamp(20px, 3.5vh, 38px) clamp(24px, 4.5vw, 68px) 20px; }
+.story .brand { width: min(100%, 340px); margin: 0 0 12px; }
+.storyContent { margin-bottom: auto; padding: 8px 0 14px; }
+.formSide { min-height: 0; padding: clamp(16px, 3vh, 32px) clamp(22px, 4vw, 64px); }
+.formSide :global(.premium-auth-copy) { margin-bottom: 20px; }
+.secure { margin-top: 18px; }
+.formFooter { margin-top: 16px; }
+.formSide :global(.premium-auth-remember) {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0 !important;
+  color: #5e5c76;
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.formSide :global(.premium-auth-remember input) {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #6853df;
+}
+
+@media (max-height: 760px) and (min-width: 721px) {
+  .story { padding-top: 16px; padding-bottom: 14px; }
+  .story .brand { width: min(100%, 290px); margin-bottom: 7px; }
+  .storyContent { padding: 4px 0 8px; }
+  .story h1 { margin: 8px 0 6px; font-size: clamp(30px, 3.5vw, 46px); }
+  .storyContent > p { font-size: 12px; line-height: 1.5; }
+  .visual { height: clamp(125px, 21vh, 190px); margin-top: 8px; }
+  .formSide { padding-top: 10px; padding-bottom: 10px; }
+  .formSide :global(.premium-auth-copy) { margin-bottom: 12px; }
+  .formSide :global(.premium-auth-form) { gap: 6px; }
+  .formSide :global(.premium-auth-form > input), .formSide :global(.premium-auth-password-wrap input) { height: 43px; }
+  .formSide :global(.premium-auth-password-wrap button) { height: 43px; }
+  .secure { margin-top: 10px; padding: 8px 10px; }
+  .formFooter { margin-top: 8px; }
+}
+
+@media (max-width: 720px) {
+  .page { height: 100dvh; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .story { height: clamp(76px, 11svh, 96px); min-height: 0; padding: 9px 16px; }
+  .story .brand { width: min(72vw, 275px); max-height: 100%; margin: 0; }
+  .brand img { max-height: 100%; }
+  .storyContent, .benefits { display: none; }
+  .formSide { min-height: 0; padding: clamp(12px, 2.5vh, 22px) clamp(18px, 6vw, 32px); }
+  .formCard { width: min(100%, 460px); }
+  .formSide :global(.premium-auth-eyebrow) { margin-bottom: 7px; }
+  .formSide :global(.premium-auth-heading) { margin-bottom: 6px; font-size: clamp(25px, 7vw, 31px); }
+  .formSide :global(.premium-auth-copy) { margin-bottom: 14px; font-size: 11px; }
+  .formSide :global(.premium-auth-form) { gap: 7px; }
+  .formSide :global(.premium-auth-form > input), .formSide :global(.premium-auth-password-wrap input) { height: 44px; }
+  .formSide :global(.premium-auth-password-wrap button) { height: 44px; }
+  .formSide :global(.premium-auth-submit) { min-height: 46px; margin-top: 6px; }
+  .formSide :global(.premium-auth-switch) { margin-top: 10px; }
+  .formSide :global(.premium-auth-footnote) { margin-top: 11px; }
+  .secure { margin-top: 13px; padding: 8px 10px; }
+  .formFooter { margin-top: 10px; }
+}
+
+@media (max-width: 720px) and (max-height: 700px) {
+  .story { height: 68px; padding-block: 6px; }
+  .formSide { justify-content: flex-start; padding-top: 8px; padding-bottom: 8px; }
+  .formSide :global(.premium-auth-eyebrow) { margin-bottom: 4px; }
+  .formSide :global(.premium-auth-heading) { font-size: 24px; }
+  .formSide :global(.premium-auth-copy) { margin-bottom: 8px; }
+  .formSide :global(.premium-auth-form) { gap: 4px; }
+  .formSide :global(.premium-auth-form > input), .formSide :global(.premium-auth-password-wrap input) { height: 39px; }
+  .formSide :global(.premium-auth-password-wrap button) { height: 39px; }
+  .formSide :global(.premium-auth-submit) { min-height: 41px; margin-top: 3px; }
+  .formSide :global(.premium-auth-switch), .formSide :global(.premium-auth-footnote) { margin-top: 6px; }
+  .secure { margin-top: 7px; padding-block: 6px; }
+  .formFooter { margin-top: 5px; }
+}

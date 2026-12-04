@@ -32,7 +32,7 @@ const DEVICE_COOKIE = "myr_device";
 const DEVICE_COOKIE_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 const DUMMY_PASSWORD_HASH = hashPassword(randomBytes(32).toString("hex"));
 type CookieResponse = {
-  cookie(name: string, value: string, options: { httpOnly: boolean; secure: boolean; sameSite: "lax"; path: string; expires: Date }): void;
+  cookie(name: string, value: string, options: { httpOnly: boolean; secure: boolean; sameSite: "lax"; path: string; expires?: Date }): void;
   clearCookie(name: string, options: { httpOnly: boolean; secure: boolean; sameSite: "lax"; path: string }): void;
 };
 
@@ -227,7 +227,7 @@ export class AuthController {
   @Public()
   @Post("login")
   async login(
-    @Body() body: { email?: unknown; password?: unknown },
+    @Body() body: { email?: unknown; password?: unknown; rememberMe?: unknown },
     @Req() request: HttpRequest,
     @Res({ passthrough: true }) response: CookieResponse,
   ) {
@@ -331,7 +331,7 @@ export class AuthController {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      expires: session.expiresAt,
+      ...(body.rememberMe === true ? { expires: session.expiresAt } : {}),
     });
     response.cookie(DEVICE_COOKIE, deviceToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires: new Date(Date.now() + DEVICE_COOKIE_LIFETIME_MS) });
     const configuredPlatformEmail = process.env.PLATFORM_ADMIN_EMAIL?.trim().toLowerCase()

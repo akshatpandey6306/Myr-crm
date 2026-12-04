@@ -47,7 +47,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       const response = await crmApiFetch(`/auth/${isSignup ? (verifyingSignup ? 'signup/verify' : 'signup') : 'login'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(verifyingSignup ? { email: pendingOtpEmail, otp: values.otp } : isSignup ? values : { email: values.email, password: values.password }),
+        body: JSON.stringify(verifyingSignup ? { email: pendingOtpEmail, otp: values.otp } : isSignup ? values : { email: values.email, password: values.password, rememberMe: values.rememberMe === 'on' }),
       });
       const payload = await readAuthPayload(response);
       if (!response.ok) {
@@ -138,6 +138,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
             <div className="auth-password-label premium-auth-password-label"><label htmlFor="auth-password">Password</label></div>
             <div className="auth-password-wrap premium-auth-password-wrap"><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={isSignup ? 'new-password' : 'current-password'} placeholder={isSignup ? 'At least 8 characters' : 'Enter your password'} minLength={8} required /><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div>
           </>}
+          {!isSignup && <label className="premium-auth-remember"><input name="rememberMe" type="checkbox" />Remember me on this device</label>}
           {error && <div className="auth-error premium-auth-error" role="alert">{error}</div>}
           {success && <div className="auth-success premium-auth-success" role="status">{success} {(!isSignup || signupType === 'join' || signupComplete) && <Link href="/sign-in">Go to sign in</Link>}</div>}
           {pendingOtpEmail && <button className="auth-switch premium-auth-switch" type="button" onClick={resendSignupOtp} disabled={busy}>Resend verification code</button>}
