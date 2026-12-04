@@ -1838,7 +1838,7 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
               )}
             </div>
           )}
-          {dealDialogOrganization && (
+          {dealDialogOrganization && typeof document !== 'undefined' && createPortal(
             <div className="control-panel-deal-dialog-overlay" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') toggleDeals(dealDialogOrganization); }} onMouseDown={(event) => { if (event.target === event.currentTarget) toggleDeals(dealDialogOrganization); }}>
               <section className="control-panel-deal-dialog" role="dialog" aria-modal="true" aria-labelledby={`workspace-deals-title-${dealDialogOrganization.id}`}>
                 <header className="control-panel-deal-dialog-heading">
@@ -1878,7 +1878,8 @@ export default function ControlPanelPage({ section = 'overview' }: { section?: C
                 )}
                 </div>
               </section>
-            </div>
+            </div>,
+            document.body,
           )}
         </section>
         </>}
