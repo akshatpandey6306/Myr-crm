@@ -26,42 +26,47 @@ export default function PremiumAuthLayout({
         </div>
 
         <div className={styles.visual} aria-hidden="true">
-            <div className={styles.glow} />
-            <div className={styles.orbitOne} />
-            <div className={styles.orbitTwo} />
-
-            <div className={styles.dashboard}>
-              <div className={styles.dashboardHeader}>
-                <span><i />Workspace snapshot</span>
-                <b>•••</b>
-              </div>
-              <div className={styles.metricRow}>
-                <div><small>Pipeline</small><strong>Relationships</strong><em>Organized across your team</em></div>
-                <span className={styles.metricIcon}>
-                  <svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m5 13v-6m6 6V3" /></svg>
-                </span>
-              </div>
-              <div className={styles.chart}>
-                {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
-                <i />
-              </div>
-              <div className={styles.chartLabels}><span>New</span><span>Contacted</span><span>Qualified</span><span>Opportunity</span><span>Won</span></div>
-              <div className={styles.pipeline}>
-                <div><i />Juniper Market<b>Connected</b></div>
-                <div><i />Northstar Labs<b>Follow-up</b></div>
-                <div><i />Forma Studio<b>In progress</b></div>
+          <div className={styles.screenMock}>
+            <div className={styles.screenTopbar}>
+              <span className={styles.screenBrandMark}>L</span>
+              <span className={styles.screenBrandName}>LeadPilot</span>
+              <span className={styles.screenWorkspace}>Northstar workspace</span>
+              <span className={styles.screenAvatar}>A</span>
+            </div>
+            <div className={styles.screenBody}>
+              <nav className={styles.screenRail}>
+                <i className={styles.railActive} /><i /><i /><i /><i />
+                <span />
+              </nav>
+              <div className={styles.screenMain}>
+                <div className={styles.screenHeading}>
+                  <div><small>MONDAY, 28 NOVEMBER</small><strong>Your workspace at a glance</strong></div>
+                  <span>＋ Add lead</span>
+                </div>
+                <div className={styles.screenMetrics}>
+                  <div><small>Active leads</small><strong>128</strong><i>↑ 12%</i></div>
+                  <div><small>Open deals</small><strong>24</strong><i>↑ 8%</i></div>
+                  <div><small>Won this month</small><strong>₹4.8L</strong><i>↑ 18%</i></div>
+                </div>
+                <div className={styles.screenChart}>
+                  <div><span>Pipeline momentum</span><small>Last 30 days&nbsp;⌄</small></div>
+                  <svg viewBox="0 0 520 100" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="screenChartFill" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor="#765de6" stopOpacity=".22" />
+                        <stop offset="100%" stopColor="#765de6" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <path className={styles.chartGrid} d="M0 25H520M0 55H520M0 85H520" />
+                    <path className={styles.chartArea} d="M0 82 C35 74 45 68 78 72 S125 48 164 57 S215 61 250 43 S300 55 340 38 S390 48 425 25 S485 34 520 10 L520 100 L0 100Z" />
+                    <path className={styles.chartLine} d="M0 82 C35 74 45 68 78 72 S125 48 164 57 S215 61 250 43 S300 55 340 38 S390 48 425 25 S485 34 520 10" />
+                    <circle className={styles.chartEnd} cx="520" cy="10" r="4" />
+                  </svg>
+                  <div className={styles.chartMonths}><span>Week 1</span><span>Week 2</span><span>Week 3</span><span>Week 4</span></div>
+                </div>
               </div>
             </div>
-
-            <div className={styles.floatCard}>
-              <span className={styles.floatIcon}><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" /></svg></span>
-              <span><strong>Next step</strong><small>Follow-up ready</small></span>
-              <b>Today</b>
-            </div>
-            <div className={styles.floatNote}>
-              <span><CheckIcon /></span>
-              <span><strong>Team activity</strong><small>A new connection</small></span>
-            </div>
+          </div>
         </div>
 
         <div className={styles.benefits}>

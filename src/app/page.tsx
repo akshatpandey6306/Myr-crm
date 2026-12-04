@@ -147,7 +147,6 @@ export default function Home() {
             <NotificationPopover />
             <WorkspaceAutoRefreshControl />
             <ProfileMenu />
-            <div className="preview-chip"><span /> Live workspace data</div>
             <button className="header-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
           </div>
         </header>
@@ -173,7 +172,6 @@ export default function Home() {
 
           <footer className="page-footer">
             <span>LEADPILOT <i /> Workspace overview</span>
-            <span>Live workspace data</span>
           </footer>
         </div>
       </section>
