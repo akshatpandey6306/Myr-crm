@@ -250,3 +250,44 @@
   }
   .floatCard, .floatNote { display: none; }
 }
+
+/* The hero copy and dashboard are separate grid items, never overlapping
+   children. The dashboard is omitted when the viewport cannot fit both. */
+@media (min-width: 721px) {
+  .story { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .storyContent {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 8px 0 12px;
+  }
+  .storyContent > * { flex: initial; }
+  .visual {
+    display: grid;
+    min-height: 0;
+    max-height: none;
+    place-items: center;
+    align-self: stretch;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    overflow: visible;
+  }
+  .dashboard {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: min(82%, 470px);
+    margin: 0 auto;
+    transform: none;
+  }
+  .floatCard, .floatNote { display: none; }
+}
+@media (min-width: 721px) and (max-height: 760px) {
+  .story { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .visual { display: none; }
+}
+@media (max-width: 720px) {
+  .story { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .storyContent, .visual, .benefits { display: none; }
+}

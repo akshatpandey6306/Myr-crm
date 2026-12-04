@@ -23,8 +23,9 @@ export default function PremiumAuthLayout({
           <span className={styles.eyebrow}>THE FUTURE OF CRM</span>
           <h1>Your business relationships, reimagined.</h1>
           <p>Manage your leads, build meaningful connections and move opportunities forward in one intelligent workspace.</p>
+        </div>
 
-          <div className={styles.visual} aria-hidden="true">
+        <div className={styles.visual} aria-hidden="true">
             <div className={styles.glow} />
             <div className={styles.orbitOne} />
             <div className={styles.orbitTwo} />
@@ -61,7 +62,6 @@ export default function PremiumAuthLayout({
               <span><CheckIcon /></span>
               <span><strong>Team activity</strong><small>A new connection</small></span>
             </div>
-          </div>
         </div>
 
         <div className={styles.benefits}>
