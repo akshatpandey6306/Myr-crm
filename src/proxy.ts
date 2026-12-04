@@ -1,7 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/sign-in", "/api", "/_next", "/favicon.ico"];
+const PUBLIC_PATHS = [
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/activate-account",
+  "/join-workspace",
+  "/api",
+  "/_next",
+  "/favicon.ico",
+];
 const PUBLIC_ASSET_PATH = /\.(?:avif|gif|ico|jpe?g|png|svg|webp|woff2?)$/i;
 
 function withSecurityHeaders(response: NextResponse, policy: string) {

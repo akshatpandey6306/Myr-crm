@@ -29,6 +29,13 @@ describe('auth proxy', () => {
     }
   });
 
+  it('allows account recovery and account activation pages without a session cookie', () => {
+    for (const path of ['/forgot-password', '/reset-password?token=reset-token', '/verify-email', '/activate-account', '/join-workspace']) {
+      const response = proxy(new NextRequest(`http://localhost${path}`));
+      expect(response.status, path).toBe(200);
+    }
+  });
+
   it('uses a fresh nonce for each response and permits inline scripts only with that nonce', () => {
     const first = proxy(new NextRequest('http://localhost/sign-in'));
     const second = proxy(new NextRequest('http://localhost/sign-in'));
