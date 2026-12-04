@@ -215,3 +215,13 @@
   .secure { margin-top: 7px; padding-block: 6px; }
   .formFooter { margin-top: 5px; }
 }
+
+@media (max-height: 600px) and (min-width: 721px) {
+  .story { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .storyContent { justify-content: flex-start; padding: 0; }
+  .storyContent > :not(.visual) { flex: 0 0 auto; }
+  .story h1 { max-width: 23ch; margin: 5px 0; font-size: clamp(25px, 2.8vw, 34px); line-height: 1.05; }
+  .storyContent > p { max-width: 52ch; font-size: 11px; line-height: 1.4; }
+  .visual { display: none; }
+  .benefits { align-self: end; }
+}
