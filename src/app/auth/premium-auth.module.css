@@ -124,6 +124,46 @@
   accent-color: #6853df;
 }
 
+/* Reserve separate rows for the logo, hero content, and benefits so the art
+   can never cover the heading when the viewport is short or narrow. */
+.story {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+}
+.storyContent {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 0 8px;
+}
+.story h1 {
+  max-width: 15ch;
+  font-size: clamp(30px, 3.5vw, 52px);
+  line-height: 1.02;
+}
+.storyContent > p { max-width: 48ch; }
+.visual {
+  width: min(100%, 650px);
+  min-height: 130px;
+  max-height: min(28vh, 270px);
+  flex: 1 1 190px;
+  margin: clamp(12px, 2vh, 20px) 0 0;
+}
+.benefits { align-self: end; }
+
+@media (max-height: 600px) and (min-width: 721px) {
+  .story { padding-top: 10px; padding-bottom: 10px; }
+  .story .brand { width: min(100%, 230px); margin-bottom: 4px; }
+  .story h1 { margin: 5px 0; font-size: clamp(26px, 3vw, 36px); }
+  .storyContent > p { font-size: 11px; line-height: 1.4; }
+  .visual { min-height: 105px; max-height: 20vh; flex-basis: 115px; margin-top: 7px; }
+  .benefits { gap: 8px 14px; }
+  .benefits > span { font-size: 9px; }
+}
+
 @media (max-height: 760px) and (min-width: 721px) {
   .story { padding-top: 16px; padding-bottom: 14px; }
   .story .brand { width: min(100%, 290px); margin-bottom: 7px; }
