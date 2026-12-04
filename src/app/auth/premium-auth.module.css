@@ -154,7 +154,7 @@
 }
 .benefits { align-self: end; }
 
-@media (max-height: 600px) and (min-width: 721px) {
+@media (max-height: 680px) and (min-width: 721px) {
   .story { padding-top: 10px; padding-bottom: 10px; }
   .story .brand { width: min(100%, 230px); margin-bottom: 4px; }
   .story h1 { margin: 5px 0; font-size: clamp(26px, 3vw, 36px); }
@@ -224,4 +224,29 @@
   .storyContent > p { max-width: 52ch; font-size: 11px; line-height: 1.4; }
   .visual { display: none; }
   .benefits { align-self: end; }
+}
+
+/* Keep the decorative CRM card below the copy; its callouts are visual-only
+   and should not obscure either the heading or the dashboard labels. */
+@media (min-width: 721px) and (min-height: 681px) {
+  .storyContent { justify-content: flex-start; }
+  .visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 clamp(200px, 27vh, 270px);
+    min-height: 190px;
+    max-height: 270px;
+    margin: clamp(12px, 2vh, 20px) 0 0;
+  }
+  .dashboard {
+    position: relative;
+    z-index: 1;
+    top: auto;
+    left: auto;
+    width: min(82%, 470px);
+    margin: 0 auto;
+    transform: none;
+  }
+  .floatCard, .floatNote { display: none; }
 }
